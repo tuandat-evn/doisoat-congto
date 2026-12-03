@@ -1383,10 +1383,35 @@ async function handleExcelUpload(e, statusId) {
     const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: false });
     dictExcelCMIS = {};
     let countKH = 0;
+
+    const lamSachOExcel = (val, laNgay = false) => {
+        let s = String(val ?? "").trim();
+        if (!s || /^#(N\/A|VALUE!|REF!|NAME\?|NUM!|DIV\/0!)|Err:/i.test(s)) return "";
+        if (laNgay && /^\d{5}(\.\d+)?$/.test(s)) {
+            const num = parseFloat(s);
+            if (num > 20000 && num < 80000) {
+                const d = new Date(Math.round((num - 25569) * 86400 * 1000));
+                const dd = String(d.getUTCDate()).padStart(2, '0');
+                const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+                const yyyy = d.getUTCFullYear();
+                if (Math.abs(num % 1) > 1e-5) {
+                    const hh = String(d.getUTCHours()).padStart(2, '0');
+                    const mi = String(d.getUTCMinutes()).padStart(2, '0');
+                    const ss = String(d.getUTCSeconds()).padStart(2, '0');
+                    return `${dd}/${mm}/${yyyy} ${hh}:${mi}:${ss}`;
+                }
+                return `${dd}/${mm}/${yyyy}`;
+            }
+        }
+        return s;
+    };
+
     rows.forEach(rawRow => {
         let r = {};
         for (let [k, v] of Object.entries(rawRow)) {
-            r[String(k).trim().toUpperCase()] = String(v ?? "").trim();
+            const key = String(k).trim().toUpperCase();
+            const laNgay = (key === 'NGAY_TRUOC' || key === 'NGAY_SAU');
+            r[key] = lamSachOExcel(v, laNgay);
         }
         let serRaw = r.SERIAL || "";
         if (serRaw) {
