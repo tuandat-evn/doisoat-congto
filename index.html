@@ -1133,21 +1133,51 @@ function xuLyFileDts27Xanh(text) {
 // =========================================================================
 // 5. LÕI PSMART
 // =========================================================================
+// 5. LÕI PSMART (Hỗ trợ cả 3 pha & 1 pha SF80m-10)
+// =========================================================================
 function xuLyFilePsmart(text) {
     let clean = text.replace(/"/g, '');
     let compact = text.replace(/[\s\,"']+/g, '');
+    let isSF80 = /SF80m|Day\s*tariff\s*schedule/i.test(clean);
 
-    let soM = clean.match(/No:\s*(\d+)/i) || clean.match(/0\.0\.0\.0\.0.*?(\d{8,})/);
+    // 1. Số công tơ (giữ nguyên số 0 đầu)
+    let soM = clean.match(/No:\s*(\d+)/i)
+           || clean.match(/0\.0\.C\.1\.0[\s\S]{0,60}?Meter\s*id\s*([\d\s]{8,20})/i)
+           || clean.match(/0\.0\.0\.0\.0.*?(\d{8,})/);
+    let serial = soM ? soM[1].replace(/\s+/g, '') : "N/A";
+
+    // 2. Số lần lập trình (0.0.C.2.0)
     let slM = clean.match(/0\.0\.C\.2\.0.*?\(([\d]+)\)/);
-    let tgM = clean.match(/0\.0\.C\.2\.1\(\)[\s\S]*?\(([\s\S]*?)\)/);
+    if (!slM && isSF80) {
+        let c20 = clean.match(/0\.0\.C\.2\.0([\s\S]{0,400}?)(?:0\.0\.C\.2\.1|$)/i);
+        if (c20) {
+            slM = c20[1].match(/\b(\d+)\s+Read\b/i)
+               || c20[1].match(/C\s*o\s*u\s*n\s*t\s*e\s*r\s*(\d+)/i);
+        }
+    }
+
+    // 3. Thời điểm lập trình cuối (0.0.C.2.1)
     let ngayLt = "N/A";
+    let tgM = clean.match(/0\.0\.C\.2\.1\(\)[\s\S]*?\(([\s\S]*?)\)/);
     if (tgM) {
         let raw = tgM[1].replace(/\D/g, '');
         if (raw.length >= 12) {
             ngayLt = `${raw.slice(4,6)}/${raw.slice(2,4)}/20${raw.slice(0,2)} ${raw.slice(6,8)}:${raw.slice(8,10)}:${raw.slice(10,12)}`;
         }
+    } else if (isSF80) {
+        let c21 = clean.match(/0\.0\.C\.2\.1([\s\S]{0,400})/i);
+        if (c21) {
+            let m12 = c21[1].match(/\b(\d{12})\b/);
+            let m84 = c21[1].match(/\b(\d{8})\b[\s\S]{0,120}?\b(\d{4})\b/);
+            let mFallback = c21[1].match(/1~5th\)\s*([\d\s]{12,})/i);
+            let raw = m12 ? m12[1] : (m84 ? (m84[1] + m84[2]) : (mFallback ? mFallback[1].replace(/\D/g, '') : ''));
+            if (raw.length >= 12) {
+                ngayLt = `${raw.slice(4,6)}/${raw.slice(2,4)}/20${raw.slice(0,2)} ${raw.slice(6,8)}:${raw.slice(8,10)}:${raw.slice(10,12)}`;
+            }
+        }
     }
 
+    // 4. Khung giờ biểu giá (Ngày thường Day 1 & Chủ nhật Day 2)
     let matchesGio = [];
     let regG = /[Dd]ay[^:\d]*(\d):\(([\d]{4})\)[^\d\(\)]*?T\(([123])\)/gi;
     let m;
@@ -1155,17 +1185,37 @@ function xuLyFilePsmart(text) {
         let t = m[2];
         matchesGio.push([m[1], `${t.slice(0,2)}:${t.slice(2,4)}`, m[3]]);
     }
+    if (matchesGio.length === 0 && isSF80) {
+        let parts = clean.split(/(?=0\.0\.C\.87\.1)/i);
+        ['1', '2'].forEach(d => {
+            let blk = parts.find(p => new RegExp(`Day\\s*${d}\\b`, 'i').test(p) || new RegExp(`^0\\.0\\.C\\.87\\.1\\s*${d}\\b`, 'i').test(p));
+            if (blk) {
+                let regSF = /\[\s*(\d{1,2})\s*:\s*(\d{1,2})[^\]]*?([123])\s*\]/g;
+                let sm;
+                while ((sm = regSF.exec(blk)) !== null) {
+                    let hh = sm[1].padStart(2, '0');
+                    let mm = sm[2].padStart(2, '0');
+                    matchesGio.push([d, `${hh}:${mm}`, sm[3]]);
+                }
+            }
+        });
+    }
     let thucTeNt = phanTichKhungGioDTS(matchesGio, '1');
     let thucTeCn = phanTichKhungGioDTS(matchesGio, '2');
 
+    // 5. Chỉ số điện năng OBIS
     const getObis = (obis) => {
-        let r = new RegExp(obis.replace(/\./g, '\\.') + '[\\s\\S]*?\\$?([\\d\\.]+)\\s*[\\*\\^\\{\\}\\$]*\\s*k[vVwW]', 'i');
+        let esc = obis.replace(/\./g, '\\.');
+        let r = isSF80
+            ? new RegExp(esc + '[\\s\\S]{0,220}?(\\d+(?:\\.\\d+)?)\\s*\\*', 'i')
+            : new RegExp(esc + '[\\s\\S]*?\\$?([\\d\\.]+)\\s*[\\*\\^\\{\\}\\$]*\\s*k\\s*[vVwW]', 'i');
         let mt = clean.match(r);
         return mt ? Math.trunc(parseFloat(mt[1])) : 0;
     };
 
     return {
-        ten_cong_to: "PSMART", serial: soM ? soM[1] : "N/A", tu: "1.0", ti: "1.0",
+        ten_cong_to: isSF80 ? "PSMART 1P (SF80m)" : "PSMART",
+        serial: serial, tu: "1.0", ti: "1.0",
         lan_cai_dat: slM ? parseInt(slM[1], 10) : 0, ngay_lap_trinh: ngayLt,
         p_giao: getObis('1.0.1.8.0'), b1_giao: getObis('1.0.1.8.1'), b2_giao: getObis('1.0.1.8.2'), b3_giao: getObis('1.0.1.8.3'),
         p_nhan: getObis('1.0.2.8.0'), b1_nhan: getObis('1.0.2.8.1'), b2_nhan: getObis('1.0.2.8.2'), b3_nhan: getObis('1.0.2.8.3'),
@@ -1175,7 +1225,6 @@ function xuLyFilePsmart(text) {
         thuc_te_nt: thucTeNt, thuc_te_cn: thucTeCn
     };
 }
-
 // =========================================================================
 // 6. LÕI HHM
 // =========================================================================
@@ -1452,7 +1501,7 @@ async function parseSinglePdfFile(file, mode, forcedStage = null) {
     if (mode === "AUTO") {
         if (low.includes("tên công tơ") || low.includes("số sx:")) data = xuLyFileGelex(text);
         else if (low.includes("thông tin công tơ")) data = xuLyFileDts27Do(text);
-        else if (low.includes("program counter") || low.includes("ct value")) data = xuLyFilePsmart(text);
+        else if (low.includes("program counter") || low.includes("ct value") || low.includes("sf80m") || low.includes("day tariff schedule")) data = xuLyFilePsmart(text);
         else if (low.includes("hhm")) data = xuLyFileHhm(text);
         else if (low.includes("vse") || low.includes("nbg")) data = xuLyFileVinasino(text);
         else if (low.includes("meter number:") || low.includes("configuration program")) data = xuLyFileDts27Xanh(text);
