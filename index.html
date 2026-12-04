@@ -1225,13 +1225,21 @@ function xuLyFilePsmart(text) {
     // 5. Chỉ số điện năng OBIS
     const getObis = (obis) => {
         let esc = obis.replace(/\./g, '\\.');
-        let r = isSF80
-            ? new RegExp(esc + '[\\s\\S]{0,220}?(\\d+(?:\\.\\d+)?)\\s*\\*', 'i')
-            : new RegExp(esc + '[\\s\\S]*?\\$?([\\d\\.]+)\\s*[\\*\\^\\{\\}\\$]*\\s*k\\s*[vVwW]', 'i');
+        if (isSF80) {
+            // Khoanh vùng đúng 1 dòng OBIS (dừng trước mã OBIS kế tiếp để không nhảy nhầm sang biểu dưới)
+            let mBlk = clean.match(new RegExp(esc + '([\\s\\S]{0,220}?)(?=\\b\\d+\\.\\d+\\.[0-9A-F]+\\.\\d+|$)', 'i'));
+            if (!mBlk) return 0;
+            let blk = mBlk[1];
+            let firstLine = blk.split('\n')[0];
+            let mt = firstLine.match(/\b(\d+(?:\.\d*)?)(?:\s*\*|\s+Read\b|\s*$)/i)
+                  || blk.match(/\b(\d+(?:\.\d+)?)\s*\*/i)
+                  || blk.match(/\b(\d+\.\d+)\b/);
+            return mt ? Math.trunc(parseFloat(mt[1])) : 0;
+        }
+        let r = new RegExp(esc + '[\\s\\S]*?\\$?([\\d\\.]+)\\s*[\\*\\^\\{\\}\\$]*\\s*k\\s*[vVwW]', 'i');
         let mt = clean.match(r);
         return mt ? Math.trunc(parseFloat(mt[1])) : 0;
     };
-
     return {
         ten_cong_to: isSF80 ? "PSMART 1P (SF80m)" : "PSMART",
         serial: serial, tu: "1.0", ti: "1.0",
