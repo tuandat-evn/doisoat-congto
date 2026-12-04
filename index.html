@@ -9,6 +9,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/pizzip@3.1.4/dist/pizzip.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/pizzip@3.1.4/dist/pizzip.js';document.head.appendChild(s);"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
     <style>
         :root {
             --evn-blue: #00338d;
@@ -402,8 +404,8 @@
             <!-- CHẾ ĐỘ 1: 1 Ô KÉO THẢ CHUNG TỰ ĐỘNG (MẶC ĐỊNH) -->
             <div id="singleUploadGrid" class="upload-grid-single">
                 <div class="drop-zone">
-                    <input type="file" id="pdfInputAll" multiple accept=".pdf" />
-                    <div class="drop-title">📥 Kéo thả toàn bộ file PDF (Trước & Sau cài đặt) vào đây</div>
+                    <input type="file" id="pdfInputAll" multiple accept=".pdf,.xls,.xlsx" />
+                    <div class="drop-title">📥 Kéo thả toàn bộ file PDF / Excel DTS27 (.xls, .xlsx) vào đây</div>
                     <div class="drop-sub" id="pdfStatusText">Tự động gom theo Serial, nhận diện SL LP & tên file (truoc/sau, đuôi L1)</div>
                 </div>
                 <div class="drop-zone excel-zone">
@@ -416,13 +418,13 @@
             <!-- CHẾ ĐỘ 2: TÁCH RIÊNG 2 Ô TRƯỚC VÀ SAU CÀI ĐẶT -->
             <div id="dualUploadGrid" class="upload-grid-dual">
                 <div class="drop-zone truoc-zone">
-                    <input type="file" id="pdfInputTruoc" multiple accept=".pdf" />
-                    <div class="drop-title">📥 Ô 1: Kéo thả File TRƯỚC CÀI ĐẶT (Chuẩn TT16)</div>
+                    <input type="file" id="pdfInputTruoc" multiple accept=".pdf,.xls,.xlsx" />
+                    <div class="drop-title">📥 Ô 1: Kéo thả File TRƯỚC CÀI ĐẶT (PDF / Excel DTS27 - TT16)</div>
                     <div class="drop-sub" id="pdfTruocStatusText">Khóa cứng giai đoạn TRƯỚC (So sánh với TT16)</div>
                 </div>
                 <div class="drop-zone sau-zone">
-                    <input type="file" id="pdfInputSau" multiple accept=".pdf" />
-                    <div class="drop-title">📥 Ô 2: Kéo thả File SAU CÀI ĐẶT (Chuẩn TT60)</div>
+                    <input type="file" id="pdfInputSau" multiple accept=".pdf,.xls,.xlsx" />
+                    <div class="drop-title">📥 Ô 2: Kéo thả File SAU CÀI ĐẶT (PDF / Excel DTS27 - TT60)</div>
                     <div class="drop-sub" id="pdfSauStatusText">Khóa cứng giai đoạn SAU (So sánh với TT60)</div>
                 </div>
                 <div class="drop-zone excel-zone">
@@ -629,9 +631,26 @@ function groupItemsToLines(items, yTolerance = 4.5) {
     return lines.join("\n");
 }
 
-// ĐỌC VĂN BẢN TỪ PDF: TRẢ VỀ CẢ BẢN GHÉP NGANG VÀ BẢN TÁCH 2 CỘT (CHUYÊN TRỊ ELSTER A1700)
+// ĐỌC VĂN BẢN TỪ PDF & EXCEL DTS27 (.xls, .xlsx)
 async function extractTextFromPDF(file) {
     const arrayBuffer = await file.arrayBuffer();
+
+    // Nếu là file Excel xuất từ phần mềm công tơ (.xls / .xlsx) -> đọc thẳng từ từng ô
+    if (/\.(xls|xlsx)$/i.test(file.name)) {
+        const wb = XLSX.read(arrayBuffer, { type: 'array' });
+        let lines = [];
+        wb.SheetNames.forEach(sheetName => {
+            const ws = wb.Sheets[sheetName];
+            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+            aoa.forEach(row => {
+                const cells = row.map(c => String(c ?? "").trim()).filter(c => c !== "");
+                if (cells.length > 0) lines.push(cells.join(" | "));
+            });
+        });
+        const txt = lines.join("\n");
+        return { standard: txt, twoCol: txt };
+    }
+
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     let fullTextStandard = "";
     let fullTextTwoCol = "";
@@ -2113,6 +2132,230 @@ function xuatExcelTongHop() {
     });
     if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Tổng hợp");
 }
+    // =========================================================================
+// CHUYỂN ĐỔI EXCEL CÔNG TƠ (.xls/.xlsx) SANG PDF CHUẨN A4 (KHÔNG VỠ ĐỊNH DẠNG)
+// =========================================================================
+function layDanhSachExcelCongTo() {
+    const dualEl = document.getElementById('dualUploadGrid');
+    const isDual = dualEl && getComputedStyle(dualEl).display !== 'none';
+    let ds = [];
+    if (isDual) {
+        if (typeof cachedTruocFiles !== 'undefined') ds = ds.concat(cachedTruocFiles.map(f => ({ file: f, prefix: 'TRUOC_' })));
+        if (typeof cachedSauFiles !== 'undefined') ds = ds.concat(cachedSauFiles.map(f => ({ file: f, prefix: 'SAU_' })));
+    } else {
+        if (typeof cachedAllFiles !== 'undefined') ds = ds.concat(cachedAllFiles.map(f => ({ file: f, prefix: '' })));
+    }
+    return ds.filter(item => item.file && /\.(xls|xlsx)$/i.test(item.file.name));
+}
+
+function capNhatNutXuatPdfExcel() {
+    let wrap = document.getElementById('wrapXuatPdfDts27');
+    if (!wrap) {
+        const btnExcel = document.querySelector('button[onclick*="xuatExcelTongHop"]');
+        const anchor = btnExcel ? btnExcel.parentElement : document.getElementById('statusBanner');
+        if (!anchor) return;
+        wrap = document.createElement('div');
+        wrap.id = 'wrapXuatPdfDts27';
+        wrap.style.cssText = 'display:none; margin:10px 0 14px 0;';
+        wrap.innerHTML = `<button id="btnXuatPdfDts27" type="button" onclick="xuatPdfTuExcelDts27()" style="width:100%; padding:11px 16px; border:none; border-radius:8px; background:linear-gradient(90deg,#ea580c,#c2410c); color:#fff; font-weight:700; font-size:14px; cursor:pointer; box-shadow:0 2px 6px rgba(234,88,12,0.28);"></button>`;
+        anchor.insertAdjacentElement('afterend', wrap);
+    }
+    const ds = layDanhSachExcelCongTo();
+    const btn = document.getElementById('btnXuatPdfDts27');
+    if (ds.length > 0 && btn) {
+        wrap.style.display = 'block';
+        const kieuTai = ds.length === 1 ? 'Tải file PDF' : 'Tải gói ZIP';
+        btn.textContent = `📄 Xuất ${ds.length} file PDF chuẩn A4 từ Excel DTS27 (${kieuTai} - Chống vỡ định dạng)`;
+    } else if (wrap) {
+        wrap.style.display = 'none';
+    }
+}
+
+async function taoBufferPdfTuExcel(file) {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const content = [];
+    let maxColsGlobal = 4;
+
+    wb.SheetNames.forEach((sheetName, sIdx) => {
+        const ws = wb.Sheets[sheetName];
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+        if (!aoa || aoa.length === 0) return;
+
+        let maxCols = 0;
+        const cleanRows = [];
+        aoa.forEach(row => {
+            const vals = row.map(c => String(c ?? "").trim());
+            let lastNonEmpty = -1;
+            for (let i = vals.length - 1; i >= 0; i--) {
+                if (vals[i] !== "") { lastNonEmpty = i; break; }
+            }
+            if (lastNonEmpty >= 0) {
+                if (lastNonEmpty + 1 > maxCols) maxCols = lastNonEmpty + 1;
+                cleanRows.push(vals);
+            }
+        });
+        if (cleanRows.length === 0 || maxCols === 0) return;
+        if (maxCols > maxColsGlobal) maxColsGlobal = maxCols;
+        if (sIdx > 0) content.push({ text: sheetName, bold: true, fontSize: 10, color: '#00338d', pageBreak: 'before', margin: [0, 0, 0, 6] });
+
+        let startIdx = 0;
+        const r0NonEmpty = cleanRows[0].filter(v => v !== "");
+        if (r0NonEmpty.length === 1) {
+            content.push({
+                text: r0NonEmpty[0],
+                bold: true,
+                fontSize: 11,
+                color: '#00266b',
+                margin: [0, 0, 0, 6]
+            });
+            startIdx = 1;
+        }
+
+        const tableBody = [];
+        let hasHeaderRow = false;
+
+        for (let i = startIdx; i < cleanRows.length; i++) {
+            const row = [];
+            for (let c = 0; c < maxCols; c++) row.push(cleanRows[i][c] || "");
+            const nonEmptyCount = row.filter(v => v !== "").length;
+            const firstCell = row[0];
+
+            if (i === startIdx && nonEmptyCount >= 2 && (/^name$/i.test(firstCell) || /obis/i.test(row.join(" ")))) {
+                hasHeaderRow = true;
+                tableBody.push(row.map(v => ({ text: v, bold: true, color: '#ffffff', fillColor: '#1e3a8a', alignment: 'left' })));
+                continue;
+            }
+
+            if (nonEmptyCount === 1 && firstCell.length >= 8 && !/^\d+$/.test(firstCell)) {
+                const secRow = [{ text: firstCell, colSpan: maxCols, bold: true, color: '#00266b', fillColor: '#e8f0fe' }];
+                for (let c = 1; c < maxCols; c++) secRow.push({});
+                tableBody.push(secRow);
+                continue;
+            }
+
+            const laSubHeader = /^(dayid|seasonprofilename|weekprofilename)$/i.test(firstCell);
+            tableBody.push(row.map(v => laSubHeader ? { text: v, bold: true, fillColor: '#f1f5f9' } : { text: v }));
+        }
+
+        if (tableBody.length === 0) return;
+
+        let widths;
+        if (maxCols === 4) {
+            widths = ['*', 100, 122, 98];
+        } else {
+            const colLens = Array(maxCols).fill(6);
+            cleanRows.forEach(r => {
+                for (let c = 0; c < maxCols; c++) {
+                    const l = (r[c] || "").length;
+                    if (l > colLens[c]) colLens[c] = Math.min(l, 45);
+                }
+            });
+            const sum = colLens.reduce((a, b) => a + b, 0) || 1;
+            widths = colLens.map(l => Math.max(8, Math.round((l / sum) * 100)) + '%');
+            widths[widths.length - 1] = '*';
+        }
+
+        content.push({
+            table: {
+                headerRows: (hasHeaderRow && tableBody.length > 1) ? 1 : 0,
+                dontBreakRows: true,
+                widths: widths,
+                body: tableBody
+            },
+            layout: {
+                hLineWidth: () => 0.4,
+                vLineWidth: () => 0.4,
+                hLineColor: () => '#cbd5e1',
+                vLineColor: () => '#cbd5e1',
+                paddingLeft: () => 3,
+                paddingRight: () => 3,
+                paddingTop: () => 2.2,
+                paddingBottom: () => 2.2
+            }
+        });
+    });
+
+    const docDefinition = {
+        pageSize: 'A4',
+        pageOrientation: maxColsGlobal >= 7 ? 'landscape' : 'portrait',
+        pageMargins: [24, 24, 24, 28],
+        defaultStyle: { font: 'Roboto', fontSize: 8, color: '#0f172a' },
+        footer: (currentPage, pageCount) => ({
+            text: `${file.name}  —  Trang ${currentPage}/${pageCount}`,
+            alignment: 'right',
+            fontSize: 7.5,
+            color: '#64748b',
+            margin: [24, 6, 24, 0]
+        }),
+        content: content.length > 0 ? content : [{ text: 'File không có dữ liệu.' }]
+    };
+
+    const blob = await new Promise((resolve, reject) => {
+        try { pdfMake.createPdf(docDefinition).getBlob(resolve); }
+        catch (err) { reject(err); }
+    });
+    return blob;
+}
+
+async function xuatPdfTuExcelDts27() {
+    if (typeof pdfMake === 'undefined') {
+        alert("⚠️ Chưa tải được thư viện pdfMake. Anh vui lòng kiểm tra mạng và bấm Ctrl + F5 rồi thử lại!");
+        return;
+    }
+    const ds = layDanhSachExcelCongTo();
+    if (ds.length === 0) {
+        alert("Không tìm thấy file Excel công tơ (.xls / .xlsx) nào đang nạp.");
+        return;
+    }
+    const btn = document.getElementById('btnXuatPdfDts27');
+    const oldText = btn ? btn.textContent : '';
+    if (btn) btn.disabled = true;
+
+    try {
+        if (ds.length === 1) {
+            if (btn) btn.textContent = '⏳ Đang chuyển đổi sang PDF chuẩn A4...';
+            const f = ds[0].file;
+            const blob = await taoBufferPdfTuExcel(f);
+            const pdfName = f.name.replace(/\.(xls|xlsx)$/i, '') + '.pdf';
+            saveAs(blob, pdfName);
+        } else {
+            const zip = new PizZip();
+            const usedNames = new Set();
+            for (let i = 0; i < ds.length; i++) {
+                if (btn) btn.textContent = `⏳ Đang chuyển đổi PDF chuẩn (${i + 1}/${ds.length})...`;
+                const { file, prefix } = ds[i];
+                const blob = await taoBufferPdfTuExcel(file);
+                const ab = await blob.arrayBuffer();
+                let base = file.name.replace(/\.(xls|xlsx)$/i, '');
+                let pdfName = base + '.pdf';
+                if (usedNames.has(pdfName.toLowerCase())) pdfName = prefix + base + '.pdf';
+                let k = 2;
+                while (usedNames.has(pdfName.toLowerCase())) {
+                    pdfName = `${prefix}${base}_${k++}.pdf`;
+                }
+                usedNames.add(pdfName.toLowerCase());
+                zip.file(pdfName, new Uint8Array(ab));
+            }
+            const zipBlob = zip.generate({ type: 'blob', compression: 'DEFLATE' });
+            const now = new Date();
+            const stamp = `${String(now.getDate()).padStart(2,'0')}${String(now.getMonth()+1).padStart(2,'0')}${now.getFullYear()}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+            saveAs(zipBlob, `PDF_Chuan_DTS27_${stamp}.zip`);
+        }
+    } catch (err) {
+        alert("❌ Lỗi khi tạo PDF: " + err.message);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = oldText;
+        }
+    }
+}
+
+['pdfInputAll', 'pdfInputTruoc', 'pdfInputSau'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => setTimeout(capNhatNutXuatPdfExcel, 150));
+});
 </script>
 </body>
 </html>
