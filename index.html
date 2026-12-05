@@ -1260,19 +1260,40 @@ function xuLyFilePsmart(text) {
 function xuLyFileHhm(text) {
     let clean = text.replace(/"/g, '');
 
-    let loaiM = clean.match(/công tơ:\s*([A-Z0-9\-]+)/i);
-    let soM = clean.match(/S[ôố] chế tạo:\s*(\d+)/i);
-    let slM = clean.match(/Số lần lập trình[\s\S]*?(\d+)/i);
-    let tgM = clean.match(/Ngày và thời gian lập trình cuối[\s\S]*?(\d{2}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2})/i);
+    // Chỉ lấy làm tên loại nếu có chữ cái (tránh bắt nhầm "Số công tơ: 20185188")
+    let loaiM = clean.match(/(?:loại|tên|kiểu)?\s*công tơ:\s*([A-Z0-9\-]+)/i);
+    let tenCongTo = (loaiM && /[A-Z]/i.test(loaiM[1])) ? loaiM[1].toUpperCase() : "HHM";
+
+    let soM = clean.match(/S[ôố]\s*chế\s*tạo[\s:|]*(\d+)/i)
+           || clean.match(/S[ôố]\s*công\s*tơ[\s:|]*(\d+)/i);
+    let slM = clean.match(/Số lần lập trình[\s:|]*(\d+)/i)
+           || clean.match(/Số lần lập trình[\s\S]{0,60}?(\d+)/i);
+    let tgM = clean.match(/Ngày và thời gian lập trình cuối[\s\S]{0,80}?(\d{2,4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/i);
     let ngayLt = "N/A";
     if (tgM) {
-        let dm = tgM[1].trim().match(/(\d{2})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/);
-        ngayLt = dm ? `${dm[3]}/${dm[2]}/20${dm[1]} ${dm[4]}` : tgM[1].trim();
+        let rawTg = tgM[1].trim();
+        let dm = rawTg.match(/(\d{2,4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/);
+        if (dm) {
+            let yy = dm[1].length === 4 ? dm[1] : ('20' + dm[1]);
+            ngayLt = `${dm[3]}/${dm[2]}/${yy} ${dm[4]}`;
+        } else {
+            ngayLt = rawTg;
+        }
     }
 
-    let blockM = clean.match(/Biểu giá đang hoạt động([\s\S]*?)Biểu giá dự phòng/i);
+    // Tỷ số biến áp (PT/TU) và biến dòng (CT/TI) nếu có trong file
+    let tuM = clean.match(/0\.4\.8[^\n\d]*(\d+(?:\.\d+)?)/i);
+    let tiM = clean.match(/0\.4\.9[^\n\d]*(\d+(?:\.\d+)?)/i);
+    let tuVal = !tuM ? "1.0" : (tuM[1] === "1" ? "1.0" : tuM[1]);
+    let tiVal = !tiM ? "1.0" : (tiM[1] === "1" ? "1.0" : tiM[1]);
+
+    // Khoanh vùng biểu giá đang hoạt động (tránh lấy trùng biểu giá dự phòng ở dưới)
+    let blockM = clean.match(/Biểu giá đang hoạt động([\s\S]*?)Biểu giá dự phòng/i)
+              || clean.match(/Biểu giá([\s\S]*?)(?:Biểu giá dự phòng|Ngày kích hoạt biểu giá dự phòng)/i);
     let block = blockM ? blockM[1] : clean;
-    let regG = /(\d{2}:\d{2})#T([123])/gi;
+
+    // Hỗ trợ cả "00:00#T3" (PDF cũ) và "00:00 T3" (Excel mới)
+    let regG = /(\d{2}:\d{2})[#\s]+T([123])/gi;
     let m, dtGroups = [], curGroup = [], lastMin = -1;
     while ((m = regG.exec(block)) !== null) {
         let tStr = m[1], tariff = 'T' + m[2];
@@ -1298,9 +1319,9 @@ function xuLyFileHhm(text) {
     let thucTeCn = groupToDict(dtGroups[1] || []);
 
     const getIdx = (obis, unit) => {
-        // Bắt chính xác con số đứng sau OBIS (và sau nhãn T1/T2/T3 nếu có), trước đơn vị Wh/varh
+        // Bắt chính xác số sau OBIS (hỗ trợ cả PDF cách bằng dấu cách lẫn Excel ngăn bằng "|")
         let obisEsc = obis.replace(/\./g, '\\.');
-        let r = new RegExp(`(?:^|[^0-9.])${obisEsc}(?:\\s*[^0-9\\n]*?(?:T[1234])?)?\\s+(\\d[\\d.,]*)\\s*${unit}\\b`, 'i');
+        let r = new RegExp(`(?:^|[^0-9.])${obisEsc}(?:[^0-9\\n]*?(?:T[1234])?)?[\\s|]+(\\d[\\d.,]*)[\\s|]*${unit}\\b`, 'i');
         let mt = clean.match(r);
         if (!mt) return 0;
         let rawNum = mt[1].replace(/[\.,]/g, '');
@@ -1308,8 +1329,8 @@ function xuLyFileHhm(text) {
     };
 
     return {
-        ten_cong_to: loaiM ? loaiM[1].toUpperCase() : "HHM",
-        serial: soM ? soM[1] : "N/A", tu: "1.0", ti: "1.0",
+        ten_cong_to: tenCongTo,
+        serial: soM ? soM[1] : "N/A", tu: tuVal, ti: tiVal,
         lan_cai_dat: slM ? parseInt(slM[1], 10) : 0, ngay_lap_trinh: ngayLt,
         p_giao: getIdx('1.8.0', 'Wh'), b1_giao: getIdx('1.8.1', 'Wh'), b2_giao: getIdx('1.8.2', 'Wh'), b3_giao: getIdx('1.8.3', 'Wh'),
         p_nhan: getIdx('2.8.0', 'Wh'), b1_nhan: getIdx('2.8.1', 'Wh'), b2_nhan: getIdx('2.8.2', 'Wh'), b3_nhan: getIdx('2.8.3', 'Wh'),
@@ -1529,7 +1550,7 @@ async function parseSinglePdfFile(file, mode, forcedStage = null) {
         if (low.includes("tên công tơ") || low.includes("số sx:")) data = xuLyFileGelex(text);
         else if (low.includes("thông tin công tơ")) data = xuLyFileDts27Do(text);
         else if (low.includes("program counter") || low.includes("ct value") || low.includes("sf80m") || low.includes("day tariff schedule")) data = xuLyFilePsmart(text);
-        else if (low.includes("hhm")) data = xuLyFileHhm(text);
+        else if (low.includes("hhm") || low.includes("đọc thanh ghi điện năng") || low.includes("đọc_nhận dạng công tơ")) data = xuLyFileHhm(text);
         else if (low.includes("vse") || low.includes("nbg")) data = xuLyFileVinasino(text);
         else if (low.includes("meter number:") || low.includes("configuration program")) data = xuLyFileDts27Xanh(text);
         else data = xuLyFileElster(pdfObj, file.name);
