@@ -290,6 +290,7 @@
             color: #dc2626 !important;
         }
     </style>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 </head>
 <body>
 
@@ -488,7 +489,21 @@
                     </button>
                 </div>
             </div>
-
+            <!-- THANH NẠP FILE MASTER CMIS RIÊNG (CHỈ DÙNG CHO EXCEL TỔNG HỢP) -->
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:8px 12px; margin:10px 0;">
+                <div style="font-size:13px; color:#0c4a6e;">
+                    <span id="masterCmisStatus">📋 <b>Master CMIS (Excel Tổng hợp):</b> Chưa nạp <i>(Tùy chọn — không ảnh hưởng file làm Biên bản Word)</i></span>
+                </div>
+                <div style="display:inline-flex; align-items:center; gap:6px;">
+                    <input type="file" id="masterCmisInput" accept=".xlsx,.xls" style="display:none;" onchange="handleMasterCmisUpload(event)">
+                    <button type="button" onclick="document.getElementById('masterCmisInput').click()" style="background:#0284c7; color:#ffffff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+                        📂 Nạp Master CMIS (.xlsx)
+                    </button>
+                    <button type="button" id="btnClearMasterCmis" onclick="clearMasterCmis()" style="display:none; background:#ffffff; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;">
+                        ✖ Xóa
+                    </button>
+                </div>
+            </div>
             <!-- NÚT XUẤT BIÊN BẢN WORD & EXCEL -->
             <div class="export-bar">
                 <button id="btnWord" class="btn-action btn-word" onclick="xuatWordHangLoat()">
@@ -1974,26 +1989,53 @@ async function runFullProcess() {
 
 function chayRadarQC() {
     let canhBao = [];
+    const stripHtml = (s) => String(s || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 
-    // 1. Cảnh báo số lần lập trình nhảy vọt (GELEX tăng 1..10 là bình thường; dòng khác > +1 mới báo)
-    let serials = [...new Set(banGhiHoanThien.map(x => x.serial).filter(s => s && s !== "N/A"))];
-    serials.forEach(s => {
-        let files = banGhiHoanThien.filter(x => x.serial === s);
+    // Khởi tạo bộ lưu vết QC trên từng bản ghi (phục vụ xuất cột TRANG_THAI_QC & CHI_TIET_CANH_BAO_QC ra Excel)
+    for (let i = 0; i < banGhiHoanThien.length; i++) {
+        banGhiHoanThien[i]._qcWarns = [];
+        banGhiHoanThien[i]._qcNotes = [];
+    }
+
+    // Gom nhóm O(N) bằng Map để chạy mượt với 2.000 - 3.000 file
+    const bySerial = new Map();
+    for (let i = 0; i < banGhiHoanThien.length; i++) {
+        const d = banGhiHoanThien[i];
+        if (d.serial && d.serial !== "N/A") {
+            if (!bySerial.has(d.serial)) bySerial.set(d.serial, []);
+            bySerial.get(d.serial).push(d);
+        }
+    }
+
+    // 1. Đối chiếu cặp TRƯỚC - SAU cùng Serial
+    const loaiSelectVal = document.getElementById('loaiCongTo')?.value || "";
+    bySerial.forEach((files, s) => {
         let dTr = files.find(x => x.giai_doan === "TRƯỚC");
         let dSa = files.find(x => x.giai_doan === "SAU");
 
         if (dTr && dSa) {
             let tenLoai = String(dSa.ten_cong_to || dTr.ten_cong_to || dSa.LOAI_CT || dTr.LOAI_CT || "").toUpperCase();
-            let isGelex = /GELEX|GLX|EMIC|ME[\-\s]?4\d|305/.test(tenLoai) || (document.getElementById('loaiCongTo')?.value === "GELEX");
+            let isGelex = /GELEX|GLX|EMIC|ME[\-\s]?4\d|305/.test(tenLoai) || (loaiSelectVal === "GELEX");
             let nguongToiDa = isGelex ? 10 : 1;
+
             if (dSa.lan_cai_dat > dTr.lan_cai_dat + nguongToiDa) {
                 canhBao.push(`🔍 <b>Công tơ ${s}:</b> Số lần lập trình tăng bất thường (File trước cài: ${dTr.lan_cai_dat} ➡️ File sau cài: ${dSa.lan_cai_dat}).`);
+                dSa._qcWarns.push(`SL LP tăng bất thường (TRƯỚC: ${dTr.lan_cai_dat} -> SAU: ${dSa.lan_cai_dat})`);
+            } else if (dTr.lan_cai_dat > 0 && dSa.lan_cai_dat > 0 && dSa.lan_cai_dat <= dTr.lan_cai_dat) {
+                canhBao.push(`🔍 <b>Công tơ ${s}:</b> Số lần lập trình SAU cài không tăng so với TRƯỚC cài (TRƯỚC: ${dTr.lan_cai_dat} ➡️ SAU: ${dSa.lan_cai_dat}).`);
+                dSa._qcWarns.push(`SL LP sau cài không tăng (TRƯỚC: ${dTr.lan_cai_dat} -> SAU: ${dSa.lan_cai_dat})`);
+            }
+
+            if (!dTr.is_missing_tables && !dSa.is_missing_tables && dTr.p_giao > 0 && dSa.p_giao < dTr.p_giao) {
+                canhBao.push(`🚨 <b>Công tơ ${s}:</b> Chỉ số P Giao SAU cài (${dSa.p_giao.toLocaleString('en-US')}) nhỏ hơn TRƯỚC cài (${dTr.p_giao.toLocaleString('en-US')})!`);
+                dSa._qcWarns.push(`P Giao SAU (${dSa.p_giao}) nhỏ hơn TRƯỚC (${dTr.p_giao})`);
             }
         }
     });
 
     // 2. Quét toàn bộ các file đã nạp (Áp dụng cho cả File trước cài và File sau cài)
-    banGhiHoanThien.forEach(d => {
+    for (let i = 0; i < banGhiHoanThien.length; i++) {
+        const d = banGhiHoanThien[i];
         let nhanCongTo = (d.serial && d.serial !== "N/A") ? `Công tơ ${d.serial}` : `File chưa rõ Serial`;
         let tenFileGiaiDoan = (d.giai_doan === "SAU") ? "File sau cài" : (d.giai_doan === "TRƯỚC" ? "File trước cài" : "File chưa rõ giai đoạn");
         let sumGiao3Bieu = d.b1_giao + d.b2_giao + d.b3_giao;
@@ -2003,47 +2045,63 @@ function chayRadarQC() {
         let diffGiao = Math.abs(d.p_giao - sumGiao3Bieu);
         let diffNhan = Math.abs(d.p_nhan - sumNhan3Bieu);
 
-        // LỖI 1: File PDF xuất thiếu bảng thông số (chỉ in phần Tariff như duc manh.pdf)
+        // Nếu bản thân kết quả biểu giá đã KHÔNG ĐẠT -> ghi nhận vào QC
+        if (!d.is_hop_le) {
+            d._qcWarns.push(`Không đạt khung giờ biểu giá (${stripHtml(d.text_ket_qua)})`);
+        }
+
+        // LỖI 1: File PDF xuất thiếu bảng thông số
         if (d.is_missing_tables) {
             canhBao.push(`📄 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}): LỖI XUẤT FILE PDF THIẾU THÔNG SỐ!</b> File chỉ có bảng biểu giá (Tariff), thiếu bảng Chỉ số (Current Values) và Lịch sử lập trình. 👉 Yêu cầu xuất lại file đọc đầy đủ!`);
+            d._qcWarns.push(`File PDF thiếu bảng chỉ số và lịch sử lập trình`);
         } else {
-            // LỖI 2 & 3: Toàn bộ chỉ số = 0 HOẶC cả 6 ô B1, B2, B3 (Giao & Nhận) đều = 0
+            // LỖI 2 & 3: Toàn bộ chỉ số = 0 HOẶC cả 6 ô B1, B2, B3 đều = 0
             if (sumAll === 0) {
                 canhBao.push(`⚠️ <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Toàn bộ 10 chỉ số P, Q, B1..B3 đều đang bằng 0!`);
+                d._qcWarns.push(`Toàn bộ 10 chỉ số P, Q, B1..B3 bằng 0`);
             } else if (sum3Bieu === 0 && (d.p_giao > 2 || d.p_nhan > 2 || Boolean(d.reg_sources_err))) {
                 canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Cả 3 biểu giá <b>B1, B2, B3 (Giao & Nhận) đều bằng 0</b> (trong khi P Tổng = ${d.p_giao.toLocaleString('en-US')}). 👉 Kiểm tra lại ngay!`);
+                d._qcWarns.push(`B1, B2, B3 (Giao & Nhận) đều = 0 trong khi P Tổng = ${d.p_giao}`);
             } else {
                 // KIỂM TRA CHIỀU GIAO
                 let errRateGiao = Boolean(d.reg_sources_err && /Rate\s*[123]/i.test(d.reg_sources_err));
                 if (errRateGiao) {
                     canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}): LỖI TARIFF CHIỀU GIAO!</b> Mục <b>Tariff ➔ Register Sources</b> cài nhầm (${d.reg_sources_err}). 👉 <b>Kiểm tra cài đặt lại ngay!</b>`);
+                    d._qcWarns.push(`Lỗi Tariff Register Sources chiều Giao (${stripHtml(d.reg_sources_err)})`);
                 } else if (d.p_giao > 0 && sumGiao3Bieu === 0) {
                     if (diffGiao <= 2) {
                         canhBao.push(`ℹ️ <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> P Giao Tổng = <b>${d.p_giao} kWh</b>, B1..B3 = <b>0</b> (Lệch <b>${diffGiao} kWh ≤ 2 kWh</b>). Mục <b>Tariff</b> đúng quy định, lệch do phần lẻ thập phân (< 1 kWh) trên từng thanh ghi ➔ <b>HỢP LỆ!</b>`);
+                        d._qcNotes.push(`P Giao lệch ${diffGiao} kWh (<=2 kWh do lẻ thập phân - Hợp lệ)`);
                     } else {
                         canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> P Giao Tổng = <b>${d.p_giao.toLocaleString('en-US')} kWh</b> nhưng B1..B3 (Giao) = <b>0</b> (Lệch <b>${diffGiao.toLocaleString('en-US')} kWh > 2 kWh</b>)! 👉 <b>Kiểm tra lại ngay!</b>`);
+                        d._qcWarns.push(`P Giao Tổng = ${d.p_giao} kWh nhưng B1..B3 Giao = 0 (lệch ${diffGiao} kWh)`);
                     }
                 } else if (diffGiao > 2) {
                     canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Tổng 3 biểu Giao (<b>${sumGiao3Bieu.toLocaleString('en-US')} kWh</b>) lệch <b>${diffGiao.toLocaleString('en-US')} kWh (> 2 kWh)</b> so với P Giao Tổng (<b>${d.p_giao.toLocaleString('en-US')} kWh</b>)! 👉 <b>Kiểm tra lại ngay!</b>`);
+                    d._qcWarns.push(`Tổng 3 biểu Giao (${sumGiao3Bieu}) lệch ${diffGiao} kWh (>2) so với P Giao (${d.p_giao})`);
                 }
 
                 // KIỂM TRA CHIỀU NHẬN
                 let errRateNhan = Boolean(d.reg_sources_err && /Rate\s*[456]/i.test(d.reg_sources_err));
                 if (errRateNhan) {
                     canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}): LỖI TARIFF CHIỀU NHẬN!</b> Mục <b>Tariff ➔ Register Sources</b> cài nhầm (${d.reg_sources_err}) gây lệch chỉ số Nhận. 👉 <b>Kiểm tra cài đặt lại ngay!</b>`);
+                    d._qcWarns.push(`Lỗi Tariff Register Sources chiều Nhận (${stripHtml(d.reg_sources_err)})`);
                 } else if (d.p_nhan > 0 && sumNhan3Bieu === 0) {
                     if (diffNhan <= 2) {
                         canhBao.push(`ℹ️ <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> P Nhận Tổng = <b>${d.p_nhan} kWh</b>, B1..B3 (Nhận) = <b>0</b> (Lệch <b>${diffNhan} kWh ≤ 2 kWh</b>). Mục <b>Tariff</b> đúng quy định, lệch do phần lẻ thập phân (< 1 kWh) trên từng thanh ghi ➔ <b>HỢP LỆ!</b>`);
+                        d._qcNotes.push(`P Nhận lệch ${diffNhan} kWh (<=2 kWh do lẻ thập phân - Hợp lệ)`);
                     } else {
                         canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> P Nhận Tổng = <b>${d.p_nhan.toLocaleString('en-US')} kWh</b> nhưng B1..B3 (Nhận) = <b>0</b> (Lệch <b>${diffNhan.toLocaleString('en-US')} kWh > 2 kWh</b>)! 👉 <b>Kiểm tra lại ngay!</b>`);
+                        d._qcWarns.push(`P Nhận Tổng = ${d.p_nhan} kWh nhưng B1..B3 Nhận = 0 (lệch ${diffNhan} kWh)`);
                     }
                 } else if (diffNhan > 2) {
                     canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Tổng 3 biểu Nhận (<b>${sumNhan3Bieu.toLocaleString('en-US')} kWh</b>) lệch <b>${diffNhan.toLocaleString('en-US')} kWh (> 2 kWh)</b> so với P Nhận Tổng (<b>${d.p_nhan.toLocaleString('en-US')} kWh</b>)! 👉 <b>Kiểm tra lại ngay!</b>`);
+                    d._qcWarns.push(`Tổng 3 biểu Nhận (${sumNhan3Bieu}) lệch ${diffNhan} kWh (>2) so với P Nhận (${d.p_nhan})`);
                 }
             }
         }
 
-        // LỖI 4: Cảnh báo công tơ Gelex đời 2019 (GLXME-40mG / MCL 305) thiếu SL LP & Ngày lập trình + Hướng dẫn bấm nút cứng X5
+        // LỖI 4: Cảnh báo công tơ Gelex đời 2019 (GLXME-40mG / MCL 305) thiếu SL LP & Ngày lập trình
         let fileNameStr = String(d.file_name || "");
         let isMcl305 = /(?:^|[^0-9])305\d{8,14}/.test(fileNameStr);
         let isTen40mG = /40mG/i.test(String(d.ten_cong_to || ""));
@@ -2051,11 +2109,13 @@ function chayRadarQC() {
 
         if (isMcl305 && isTen40mG) {
             canhBao.push(`🏷️ <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Mã trên tên file là <b>305 (Thực tế là GELEX ME-42 / ME-42mG)</b> nhưng PDF hiển thị <b>${d.ten_cong_to}</b> (đời 2019, phần mềm cũ chưa xuất mục <b>SL LP</b> & <b>Ngày lập trình cuối</b> ra PDF).<br><span style="display:inline-block; margin-top:3px; padding-left:18px; color:#92400e;">👉 <b>Cách lấy trực tiếp trên công tơ (X5):</b> Nhấn giữ nút phía trên mặt công tơ một lúc để xem <b>Số lần lập trình</b>, sau đó nhấn thả ra để xem <b>Ngày & Giờ lập trình thực tế</b>.</span>`);
+            d._qcWarns.push(`Gelex đời 2019 (MCL 305/${d.ten_cong_to}) thiếu SL LP & Ngày LP trên PDF (kiểm tra nút X5)`);
         } else if (isTen40mG || isThieuSlLpGelex) {
             canhBao.push(`🏷️ <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Công tơ <b>${d.ten_cong_to}</b> (đời 2019) phần mềm đọc cũ chưa xuất mục <b>SL LP</b> & <b>Ngày lập trình cuối</b> ra PDF.<br><span style="display:inline-block; margin-top:3px; padding-left:18px; color:#92400e;">👉 <b>Cách lấy trực tiếp trên công tơ (X5):</b> Nhấn giữ nút phía trên mặt công tơ một lúc để xem <b>Số lần lập trình</b>, sau đó nhấn thả ra để xem <b>Ngày & Giờ lập trình thực tế</b>.</span>`);
+            d._qcWarns.push(`Gelex đời 2019 (${d.ten_cong_to}) thiếu SL LP & Ngày LP trên PDF (kiểm tra nút X5)`);
         }
 
-        // LỖI 5: Thông báo chi tiết các mốc giờ chia nhỏ đã cộng dồn theo từng biểu T3(TĐ), T1(BT), T2(CĐ)
+        // LỖI 5: Thông báo các mốc giờ chia nhỏ đã cộng dồn
         let dsGop = d.gop_gio_details || [
             ...((d.thuc_te_nt && d.thuc_te_nt.details && d.thuc_te_nt.details.length) ? [`<b>Thứ 2 ➔ Thứ 7 (DT1):</b> ${d.thuc_te_nt.details.join(" | ")}`] : []),
             ...((d.thuc_te_cn && d.thuc_te_cn.details && d.thuc_te_cn.details.length) ? [`<b>Chủ nhật (DT2):</b> ${d.thuc_te_cn.details.join(" | ")}`] : [])
@@ -2066,15 +2126,27 @@ function chayRadarQC() {
                 ? `cộng dồn liền mạch vẫn <b>ĐẠT chuẩn ${ttLabel}</b>`
                 : `đã cộng dồn các mốc liền kề cùng biểu giá`;
             canhBao.push(`ℹ️ <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}):</b> Khung giờ biểu giá có các mốc chia nhỏ nhưng ${trangThaiGop}:<br><span style="display:inline-block; margin-top:3px; padding-left:18px; color:#92400e;">• ${dsGop.join("<br>• ")}</span>`);
+            d._qcNotes.push(`Có gộp mốc giờ chia nhỏ (${stripHtml(dsGop.join("; "))})`);
         }
-    });
+
+        // Chốt 2 trường QC sạch để xuất thẳng sang Excel Tổng hợp
+        d.qc_trang_thai = (d._qcWarns.length > 0) ? "CẢNH BÁO" : "OK";
+        let chiTietArr = [...d._qcWarns];
+        if (d._qcNotes.length > 0) chiTietArr.push(`[Lưu ý] ${d._qcNotes.join("; ")}`);
+        d.qc_chi_tiet = chiTietArr.join(" ; ");
+    }
 
     const qcBox = document.getElementById('qcBox');
     const qcList = document.getElementById('qcList');
     if (canhBao.length > 0) {
         qcBox.style.display = 'block';
-        document.getElementById('qcTitle').innerHTML = `🚨 TỔNG HỢP QC: Phát hiện ${canhBao.length} điểm lưu ý / bất thường cần rà soát`;
-        qcList.innerHTML = canhBao.map(c => `<li>${c}</li>`).join("");
+        document.getElementById('qcTitle').innerHTML = `🚨 TỔNG HỢP QC: Phát hiện ${canhBao.length.toLocaleString('en-US')} điểm lưu ý / bất thường cần rà soát`;
+        const MAX_QC_RENDER = 200; // Giới hạn hiển thị trên web để không lag khi check 2.000 file
+        let htmlQC = canhBao.slice(0, MAX_QC_RENDER).map(c => `<li>${c}</li>`).join("");
+        if (canhBao.length > MAX_QC_RENDER) {
+            htmlQC += `<li style="color:#0369a1; font-weight:700;">📌 Đang hiển thị ${MAX_QC_RENDER}/${canhBao.length.toLocaleString('en-US')} mục đầu tiên cho nhẹ trình duyệt — bấm <b>Xuất Báo Cáo Excel Tổng Hợp</b> để xem đủ 100% chi tiết QC theo từng dòng.</li>`;
+        }
+        qcList.innerHTML = htmlQC;
     } else {
         qcBox.style.display = 'none';
     }
@@ -2090,6 +2162,8 @@ function resetAll() {
     cachedTruocFiles = [];
     cachedSauFiles = [];
     banGhiHoanThien = [];
+    window.__CACHE_PARSE_SIG__ = "";
+    window.__CACHE_DANH_SACH_THO__ = null;
     document.getElementById('pdfInputAll').value = "";
     document.getElementById('pdfInputTruoc').value = "";
     document.getElementById('pdfInputSau').value = "";
@@ -2335,15 +2409,81 @@ async function xuatWordHangLoat() {
     if (soBB > 0) ghiNhatKySuDung("XUAT_WORD", soBB, "Xuất Biên bản Word/ZIP");
 }
 
+// BỘ NHỚ ĐỆM RIÊNG CHO FILE MASTER CMIS (ĐỘC LẬP HOÀN TOÀN VỚI dictExcelCMIS LÀM BIÊN BẢN WORD)
+let dictMasterCMIS = {};
+
+async function handleMasterCmisUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById('masterCmisStatus');
+    const clearBtn = document.getElementById('btnClearMasterCmis');
+    if (statusEl) statusEl.innerHTML = `⏳ Đang đọc file Master CMIS <b>${file.name}</b>...`;
+
+    try {
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: false });
+
+        dictMasterCMIS = {};
+        let countMaster = 0;
+
+        const lamSachO = (val) => {
+            let s = String(val ?? "").trim();
+            if (!s || /^#(N\/A|VALUE!|REF!|NAME\?|NUM!|DIV\/0!)|Err:/i.test(s)) return "";
+            return s;
+        };
+
+        for (let i = 0; i < rows.length; i++) {
+            const rawRow = rows[i];
+            let r = {};
+            for (let [k, v] of Object.entries(rawRow)) {
+                const key = String(k).trim().toUpperCase();
+                r[key] = lamSachO(v);
+            }
+            let serRaw = r.SERIAL || r.SO_CTO || r.SO_CHE_TAO || "";
+            if (serRaw) {
+                let sPad = serRaw.padStart(12, '0');
+                let sNoZero = serRaw.replace(/^0+/, '') || '0';
+                dictMasterCMIS[sPad] = r;
+                dictMasterCMIS[serRaw] = r;
+                dictMasterCMIS[sNoZero] = r;
+                countMaster++;
+            }
+        }
+
+        if (statusEl) {
+            statusEl.innerHTML = `✅ <b>Master CMIS:</b> Đã nạp <b>${countMaster.toLocaleString('en-US')} công tơ</b> (${file.name}) — sẵn sàng ghép khi xuất Excel Tổng hợp`;
+        }
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+    } catch (err) {
+        console.error("Lỗi đọc Master CMIS:", err);
+        if (statusEl) statusEl.innerHTML = `❌ Lỗi đọc file Master CMIS: ${err.message || err}`;
+    }
+}
+
+function clearMasterCmis() {
+    dictMasterCMIS = {};
+    const inp = document.getElementById('masterCmisInput');
+    if (inp) inp.value = "";
+    const statusEl = document.getElementById('masterCmisStatus');
+    if (statusEl) {
+        statusEl.innerHTML = `📋 <b>Master CMIS (Excel Tổng hợp):</b> Chưa nạp <i>(Tùy chọn — không ảnh hưởng file làm Biên bản Word)</i>`;
+    }
+    const clearBtn = document.getElementById('btnClearMasterCmis');
+    if (clearBtn) clearBtn.style.display = 'none';
+}
+
 // CỔNG GỌI XUẤT BÁO CÁO EXCEL TỔNG HỢP (CHỈ CHẠY KHI ĐÃ MỞ KHÓA PRO)
-function xuatExcelTongHop() {
+async function xuatExcelTongHop() {
     if (!laQuyenPro()) {
         moModalBanQuyen("Chức năng Xuất Báo Cáo Excel Tổng Hợp chỉ mở cho các đơn vị đã kích hoạt bản quyền.");
         return;
     }
-    const soDong = window.__PRO_XUAT_EXCEL__({
+    const soDong = await window.__PRO_XUAT_EXCEL__({
         banGhiHoanThien: banGhiHoanThien,
-        dictExcelCMIS: dictExcelCMIS
+        dictExcelCMIS: dictExcelCMIS,
+        dictMasterCMIS: dictMasterCMIS
     });
     if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Tổng hợp");
 }
