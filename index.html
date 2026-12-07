@@ -2409,15 +2409,112 @@ async function xuatWordHangLoat() {
     if (soBB > 0) ghiNhatKySuDung("XUAT_WORD", soBB, "Xuất Biên bản Word/ZIP");
 }
 
-// BỘ NHỚ ĐỆM RIÊNG CHO FILE MASTER CMIS (ĐỘC LẬP HOÀN TOÀN VỚI dictExcelCMIS LÀM BIÊN BẢN WORD)
+// BỘ NHỚ ĐỆM RIÊNG CHO FILE MASTER CMIS + TỰ LƯU OFFLINE TRÊN MÁY BẰNG INDEXEDDB
 let dictMasterCMIS = {};
+const MASTER_CMIS_DB_NAME = "EVN_DoiSoat_MasterCMIS_DB";
+const MASTER_CMIS_STORE_NAME = "master_store";
+const MASTER_CMIS_RECORD_KEY = "latest_master";
+
+function openMasterCmisDB() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+            reject(new Error("Trình duyệt không hỗ trợ IndexedDB"));
+            return;
+        }
+        const req = indexedDB.open(MASTER_CMIS_DB_NAME, 1);
+        req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(MASTER_CMIS_STORE_NAME)) {
+                db.createObjectStore(MASTER_CMIS_STORE_NAME);
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error("Không mở được IndexedDB"));
+    });
+}
+
+async function saveMasterCmisToDB(payload) {
+    const db = await openMasterCmisDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(MASTER_CMIS_STORE_NAME, "readwrite");
+        tx.objectStore(MASTER_CMIS_STORE_NAME).put(payload, MASTER_CMIS_RECORD_KEY);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+}
+
+async function loadMasterCmisFromDB() {
+    const db = await openMasterCmisDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(MASTER_CMIS_STORE_NAME, "readonly");
+        const req = tx.objectStore(MASTER_CMIS_STORE_NAME).get(MASTER_CMIS_RECORD_KEY);
+        let result = null;
+        req.onsuccess = () => { result = req.result || null; };
+        tx.oncomplete = () => { db.close(); resolve(result); };
+        tx.onerror = () => { db.close(); reject(tx.error || req.error); };
+    });
+}
+
+async function deleteMasterCmisFromDB() {
+    const db = await openMasterCmisDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(MASTER_CMIS_STORE_NAME, "readwrite");
+        tx.objectStore(MASTER_CMIS_STORE_NAME).delete(MASTER_CMIS_RECORD_KEY);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+}
+
+function buildDictMasterFromRecords(records) {
+    dictMasterCMIS = {};
+    let countMaster = 0;
+    if (!Array.isArray(records)) return 0;
+    for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (!r) continue;
+        const serRaw = r.SERIAL || r.SO_CTO || r.SO_CHE_TAO || "";
+        if (serRaw) {
+            const sPad = serRaw.padStart(12, '0');
+            const sNoZero = serRaw.replace(/^0+/, '') || '0';
+            dictMasterCMIS[sPad] = r;
+            dictMasterCMIS[serRaw] = r;
+            dictMasterCMIS[sNoZero] = r;
+            countMaster++;
+        }
+    }
+    return countMaster;
+}
+
+function fmtMasterSavedTime(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function restoreMasterCmisFromDB() {
+    const statusEl = document.getElementById('masterCmisStatus');
+    const clearBtn = document.getElementById('btnClearMasterCmis');
+    try {
+        const saved = await loadMasterCmisFromDB();
+        if (!saved || !Array.isArray(saved.records) || saved.records.length === 0) return;
+        const countMaster = buildDictMasterFromRecords(saved.records);
+        if (countMaster > 0) {
+            const timeNote = saved.savedAt ? ` — lưu lúc ${saved.savedAt}` : "";
+            if (statusEl) {
+                statusEl.innerHTML = `✅ <b>Master CMIS (Tự nhớ trên máy):</b> <b>${countMaster.toLocaleString('en-US')} công tơ</b> (${saved.fileName || "MasterCMIS.xlsx"}${timeNote})`;
+            }
+            if (clearBtn) clearBtn.style.display = 'inline-block';
+        }
+    } catch (err) {
+        console.warn("Không khôi phục được Master CMIS từ IndexedDB:", err);
+    }
+}
 
 async function handleMasterCmisUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
     const statusEl = document.getElementById('masterCmisStatus');
     const clearBtn = document.getElementById('btnClearMasterCmis');
-    if (statusEl) statusEl.innerHTML = `⏳ Đang đọc file Master CMIS <b>${file.name}</b>...`;
+    if (statusEl) statusEl.innerHTML = `⏳ Đang đọc và lưu file Master CMIS <b>${file.name}</b> vào máy...`;
 
     try {
         const data = await file.arrayBuffer();
@@ -2425,15 +2522,13 @@ async function handleMasterCmisUpload(e) {
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: false });
 
-        dictMasterCMIS = {};
-        let countMaster = 0;
-
         const lamSachO = (val) => {
             let s = String(val ?? "").trim();
             if (!s || /^#(N\/A|VALUE!|REF!|NAME\?|NUM!|DIV\/0!)|Err:/i.test(s)) return "";
             return s;
         };
 
+        const cleanRecords = [];
         for (let i = 0; i < rows.length; i++) {
             const rawRow = rows[i];
             let r = {};
@@ -2442,28 +2537,45 @@ async function handleMasterCmisUpload(e) {
                 r[key] = lamSachO(v);
             }
             let serRaw = r.SERIAL || r.SO_CTO || r.SO_CHE_TAO || "";
-            if (serRaw) {
-                let sPad = serRaw.padStart(12, '0');
-                let sNoZero = serRaw.replace(/^0+/, '') || '0';
-                dictMasterCMIS[sPad] = r;
-                dictMasterCMIS[serRaw] = r;
-                dictMasterCMIS[sNoZero] = r;
-                countMaster++;
-            }
+            if (serRaw) cleanRecords.push(r);
+        }
+
+        const countMaster = buildDictMasterFromRecords(cleanRecords);
+        const savedAt = fmtMasterSavedTime(new Date());
+
+        let luuMayOk = false;
+        try {
+            await saveMasterCmisToDB({
+                fileName: file.name,
+                savedAt: savedAt,
+                records: cleanRecords
+            });
+            luuMayOk = true;
+        } catch (dbErr) {
+            console.warn("Không lưu được vào IndexedDB (vẫn dùng bình thường trong phiên này):", dbErr);
         }
 
         if (statusEl) {
-            statusEl.innerHTML = `✅ <b>Master CMIS:</b> Đã nạp <b>${countMaster.toLocaleString('en-US')} công tơ</b> (${file.name}) — sẵn sàng ghép khi xuất Excel Tổng hợp`;
+            const nhanLuu = luuMayOk ? "Đã tự lưu trên máy" : "Chỉ lưu tạm phiên này";
+            statusEl.innerHTML = `✅ <b>Master CMIS (${nhanLuu}):</b> <b>${countMaster.toLocaleString('en-US')} công tơ</b> (${file.name} — ${savedAt})`;
         }
         if (clearBtn) clearBtn.style.display = 'inline-block';
     } catch (err) {
         console.error("Lỗi đọc Master CMIS:", err);
         if (statusEl) statusEl.innerHTML = `❌ Lỗi đọc file Master CMIS: ${err.message || err}`;
+    } finally {
+        e.target.value = "";
     }
 }
 
-function clearMasterCmis() {
+async function clearMasterCmis() {
+    if (!confirm("Xóa dữ liệu Master CMIS đang lưu sẵn trên trình duyệt máy này?")) return;
     dictMasterCMIS = {};
+    try {
+        await deleteMasterCmisFromDB();
+    } catch (err) {
+        console.warn("Lỗi xóa IndexedDB:", err);
+    }
     const inp = document.getElementById('masterCmisInput');
     if (inp) inp.value = "";
     const statusEl = document.getElementById('masterCmisStatus');
@@ -2472,6 +2584,13 @@ function clearMasterCmis() {
     }
     const clearBtn = document.getElementById('btnClearMasterCmis');
     if (clearBtn) clearBtn.style.display = 'none';
+}
+
+// Tự động khôi phục Master CMIS đã lưu ngay khi mở lại trang web
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", restoreMasterCmisFromDB);
+} else {
+    restoreMasterCmisFromDB();
 }
 
 // CỔNG GỌI XUẤT BÁO CÁO EXCEL TỔNG HỢP (CHỈ CHẠY KHI ĐÃ MỞ KHÓA PRO)
