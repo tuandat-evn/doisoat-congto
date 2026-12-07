@@ -631,9 +631,9 @@ function groupItemsToLines(items, yTolerance = 4.5) {
     return lines.join("\n");
 }
 
-// ĐỌC VĂN BẢN TỪ PDF & EXCEL DTS27 (.xls, .xlsx)
+// ĐỌC VĂN BẢN TỪ PDF & EXCEL DTS27 (.xls, .xlsx) — CÓ XẢ RAM TỨC THÌ
 async function extractTextFromPDF(file) {
-    const arrayBuffer = await file.arrayBuffer();
+    let arrayBuffer = await file.arrayBuffer();
 
     // Nếu là file Excel xuất từ phần mềm công tơ (.xls / .xlsx) -> đọc thẳng từ từng ô
     if (/\.(xls|xlsx)$/i.test(file.name)) {
@@ -647,34 +647,50 @@ async function extractTextFromPDF(file) {
                 if (cells.length > 0) lines.push(cells.join(" | "));
             });
         });
+        arrayBuffer = null;
         const txt = lines.join("\n");
         return { standard: txt, twoCol: txt };
     }
 
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    let loadingTask = null;
+    let pdf = null;
     let fullTextStandard = "";
     let fullTextTwoCol = "";
 
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 1.0 });
-        const midX = viewport.width / 2.0;
-        const content = await page.getTextContent();
+    try {
+        loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+        arrayBuffer = null; // Nhả buffer gốc ngay sau khi bàn giao cho pdf.js
+        pdf = await loadingTask.promise;
 
-        let items = content.items.map(it => ({
-            str: it.str,
-            x: it.transform[4],
-            y: it.transform[5]
-        })).filter(it => it.str && it.str.trim() !== "");
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            try {
+                const viewport = page.getViewport({ scale: 1.0 });
+                const midX = viewport.width / 2.0;
+                const content = await page.getTextContent();
 
-        // 1. Bản ghép dòng tiêu chuẩn
-        fullTextStandard += groupItemsToLines(items, 4.2) + "\n";
+                let items = content.items.map(it => ({
+                    str: it.str,
+                    x: it.transform[4],
+                    y: it.transform[5]
+                })).filter(it => it.str && it.str.trim() !== "");
 
-        // 2. Bản tách cột Trái / Phải (Giúp Day Definitions của Elster A1700 không bị trộn ngang 2 cột)
-        let leftItems = items.filter(it => it.x < midX - 5);
-        let rightItems = items.filter(it => it.x >= midX - 5);
-        fullTextTwoCol += groupItemsToLines(leftItems, 4.5) + "\n" + groupItemsToLines(rightItems, 4.5) + "\n";
+                // 1. Bản ghép dòng tiêu chuẩn
+                fullTextStandard += groupItemsToLines(items, 4.2) + "\n";
+
+                // 2. Bản tách cột Trái / Phải (Giúp Day Definitions của Elster A1700 không bị trộn ngang 2 cột)
+                let leftItems = items.filter(it => it.x < midX - 5);
+                let rightItems = items.filter(it => it.x >= midX - 5);
+                fullTextTwoCol += groupItemsToLines(leftItems, 4.5) + "\n" + groupItemsToLines(rightItems, 4.5) + "\n";
+            } finally {
+                try { page.cleanup(); } catch (_) {}
+            }
+        }
+    } finally {
+        try { if (pdf) await pdf.destroy(); } catch (_) {}
+        try { if (loadingTask) await loadingTask.destroy(); } catch (_) {}
     }
+
     return { standard: fullTextStandard, twoCol: fullTextTwoCol };
 }
 
@@ -1567,125 +1583,122 @@ async function parseSinglePdfFile(file, mode, forcedStage = null) {
     return data;
 }
 
-async function runFullProcess() {
-    let activeList = [];
-    if (isDualUploadMode) {
-        cachedTruocFiles.forEach(f => activeList.push({ file: f, forced: "TRƯỚC" }));
-        cachedSauFiles.forEach(f => activeList.push({ file: f, forced: "SAU" }));
-    } else {
-        cachedAllFiles.forEach(f => activeList.push({ file: f, forced: null }));
-    }
+// TRẠNG THÁI PHÂN TRANG & BỘ ĐỆM ĐỌC PDF (CHỊU TẢI 2.000 - 3.000 FILE)
+window.__TABLE_STATE__ = window.__TABLE_STATE__ || { page: 1, pageSize: 100, filter: "all", search: "" };
+window.__CACHE_PARSE_SIG__ = window.__CACHE_PARSE_SIG__ || "";
+window.__CACHE_DANH_SACH_THO__ = window.__CACHE_DANH_SACH_THO__ || null;
+window.__PROCESS_RUN_ID__ = window.__PROCESS_RUN_ID__ || 0;
 
-    if (activeList.length === 0) return;
-
-    // 1. Bắt buộc chọn Mã đơn vị (HN01 - HN12)
-    const maDv = (document.getElementById('maDonViSelect') || {}).value || "";
-    if (!maDv) {
-        const sel = document.getElementById('maDonViSelect');
-        if (sel) { sel.style.border = "2px solid #dc2626"; sel.focus(); }
-        alert("⚠️ Vui lòng chọn Mã Công ty Điện lực (HN01 – HN12) ở thanh phía trên trước khi đối soát!");
-        return;
-    }
-
-    // 2. Giới hạn bản Dùng thử tối đa 2 file PDF
-    if (!laQuyenPro() && activeList.length > 2) {
-        moModalBanQuyen(`Bạn vừa nạp ${activeList.length} file PDF. Chế độ Dùng thử chỉ hỗ trợ tối đa 2 file/lượt!`);
-        return;
-    }
-
-    // 3. Ghi nhận lượt đối soát về Google Sheet theo đúng Mã đơn vị
-    const sigCheck = maDv + "|" + activeList.map(x => x.file.name + "_" + x.file.size).join(",");
-    if (sigCheck !== window.__LAST_LOG_SIG__) {
-        window.__LAST_LOG_SIG__ = sigCheck;
-        ghiNhatKySuDung("CHECK", activeList.length, activeList.map(x => x.file.name).slice(0, 3).join(", "));
-    }
-
-    const resultSec = document.getElementById('resultSection');
-    const banner = document.getElementById('statusBanner');
-    resultSec.style.display = 'block';
-    banner.className = 'status-banner status-wait';
-    banner.innerHTML = `⏳ Đang phân tích ${activeList.length} file PDF ngay trên thiết bị...`;
-
-    const mode = document.getElementById('loaiCongTo').value;
-    let danhSachTho = [];
-
-    for (let item of activeList) {
-        try {
-            let parsed = await parseSinglePdfFile(item.file, mode, item.forced);
-            danhSachTho.push(parsed);
-        } catch (err) {
-            console.error("Lỗi đọc file:", item.file.name, err);
-        }
-    }
-
-    // GOM NHÓM THEO TỪNG SỐ SERIAL CÔNG TƠ ĐỂ KHÔNG BAO GIỜ NHẦM GIỮA CÁC CÔNG TƠ KHÁC NHAU
-    banGhiHoanThien = [];
-    let serialSet = [...new Set(danhSachTho.map(d => d.serial))];
-
-    serialSet.forEach(s => {
-        let cungSerial = danhSachTho.filter(d => d.serial === s);
-
-        // Sắp xếp trong nội bộ cùng 1 chiếc công tơ: ưu tiên SL LP tăng dần, nếu SL LP bằng nhau thì ưu tiên gợi ý tên file (TRƯỚC / L1 đứng trước)
-        cungSerial.sort((a, b) => {
-            if (a.lan_cai_dat !== b.lan_cai_dat) return a.lan_cai_dat - b.lan_cai_dat;
-            if (a.forced_stage === "TRƯỚC" && b.forced_stage !== "TRƯỚC") return -1;
-            if (a.forced_stage !== "TRƯỚC" && b.forced_stage === "TRƯỚC") return 1;
-            return a.file_name.localeCompare(b.file_name);
-        });
-
-        cungSerial.forEach((fd, idx) => {
-            if (cungSerial.length === 1) {
-                // Nếu chỉ kéo lẻ 1 file của Serial này
-                if (fd.forced_stage === "TRƯỚC") {
-                    fd.giai_doan = "TRƯỚC";
-                    fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
-                    fd.is_hop_le = fd.is_tt16;
-                } else if (fd.forced_stage === "SAU") {
-                    fd.giai_doan = "SAU";
-                    fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: SAI GIỜ TT60";
-                    fd.is_hop_le = fd.is_tt60;
-                } else {
-                    if (fd.is_tt60) { fd.giai_doan = "SAU"; fd.text_ket_qua = "● ĐẠT (TT60)"; fd.is_hop_le = true; }
-                    else if (fd.is_tt16) { fd.giai_doan = "TRƯỚC"; fd.text_ket_qua = "● ĐẠT (TT16)"; fd.is_hop_le = true; }
-                    else { fd.giai_doan = "CHƯA RÕ"; fd.text_ket_qua = "● SAI GIỜ"; fd.is_hop_le = false; }
-                }
-            } else {
-                // Khi có đủ cặp file của cùng 1 Serial công tơ
-                if (idx === 0) {
-                    fd.giai_doan = "TRƯỚC";
-                    fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
-                    fd.is_hop_le = fd.is_tt16;
-                } else {
-                    fd.giai_doan = "SAU";
-                    fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: VẪN GIỮ GIỜ CŨ";
-                    fd.is_hop_le = fd.is_tt60;
-                }
-            }
-
-            // Kiểm tra cảnh báo 3 biểu B1, B2, B3 ở cả 2 chiều Giao và Nhận đều bằng 0
-            fd.is_zero_3bieu = (fd.b1_giao + fd.b2_giao + fd.b3_giao + fd.b1_nhan + fd.b2_nhan + fd.b3_nhan) === 0;
-
-            // VLOOKUP từ Excel CMIS
-            let sNorm = String(fd.serial || '').trim().padStart(12, '0');
-            if (dictExcelCMIS[sNorm]) {
-                Object.assign(fd, dictExcelCMIS[sNorm]);
-            }
-            banGhiHoanThien.push(fd);
-        });
-    });
-
-    // VẼ BẢNG KẾT QUẢ
+function taoThanhPhanTrangBang() {
     const tbody = document.getElementById('tableBody');
-    tbody.innerHTML = "";
-    let passCount = 0, failCount = 0;
+    if (!tbody) return null;
+    let bar = document.getElementById('proTablePagerBar');
+    if (bar) return bar;
 
-    banGhiHoanThien.forEach((d, idx) => {
-        if (d.is_hop_le) passCount++; else failCount++;
+    const tableEl = tbody.closest('table');
+    if (!tableEl) return null;
+    const resultSec = document.getElementById('resultSection');
+    const anchorEl = (tableEl.parentElement && tableEl.parentElement !== resultSec) ? tableEl.parentElement : tableEl;
+
+    bar = document.createElement('div');
+    bar.id = 'proTablePagerBar';
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:13px;';
+    bar.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input id="proSearchInput" type="text" placeholder="🔍 Tìm nhanh Serial, Tên file, Loại CT..." style="padding:5px 10px;border:1px solid #94a3b8;border-radius:6px;min-width:230px;font-size:13px;" />
+            <select id="proFilterSelect" style="padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;font-size:13px;background:#fff;">
+                <option value="all">Tất cả dòng</option>
+                <option value="fail">❌ Chỉ hiện dòng Lỗi</option>
+                <option value="pass">✅ Chỉ hiện dòng Đạt</option>
+            </select>
+            <select id="proPageSizeSelect" style="padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;font-size:13px;background:#fff;">
+                <option value="100" selected>100 dòng / trang</option>
+                <option value="200">200 dòng / trang</option>
+                <option value="500">500 dòng / trang</option>
+            </select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <span id="proPageInfo" style="color:#334155;font-weight:600;"></span>
+            <button id="proBtnPrev" type="button" style="padding:4px 10px;border:1px solid #94a3b8;border-radius:6px;background:#fff;cursor:pointer;">◀ Trước</button>
+            <button id="proBtnNext" type="button" style="padding:4px 10px;border:1px solid #94a3b8;border-radius:6px;background:#fff;cursor:pointer;">Sau ▶</button>
+        </div>
+    `;
+    anchorEl.parentNode.insertBefore(bar, anchorEl);
+
+    let searchTimer = null;
+    document.getElementById('proSearchInput').addEventListener('input', function (e) {
+        clearTimeout(searchTimer);
+        const val = e.target.value;
+        searchTimer = setTimeout(() => {
+            window.__TABLE_STATE__.search = val.trim().toLowerCase();
+            window.__TABLE_STATE__.page = 1;
+            renderBanGhiTablePage();
+        }, 180);
+    });
+    document.getElementById('proFilterSelect').addEventListener('change', function (e) {
+        window.__TABLE_STATE__.filter = e.target.value;
+        window.__TABLE_STATE__.page = 1;
+        renderBanGhiTablePage();
+    });
+    document.getElementById('proPageSizeSelect').addEventListener('change', function (e) {
+        window.__TABLE_STATE__.pageSize = parseInt(e.target.value, 10) || 100;
+        window.__TABLE_STATE__.page = 1;
+        renderBanGhiTablePage();
+    });
+    document.getElementById('proBtnPrev').addEventListener('click', function () {
+        if (window.__TABLE_STATE__.page > 1) {
+            window.__TABLE_STATE__.page--;
+            renderBanGhiTablePage();
+        }
+    });
+    document.getElementById('proBtnNext').addEventListener('click', function () {
+        window.__TABLE_STATE__.page++;
+        renderBanGhiTablePage();
+    });
+    return bar;
+}
+
+function renderBanGhiTablePage() {
+    const tbody = document.getElementById('tableBody');
+    if (!tbody) return;
+    taoThanhPhanTrangBang();
+
+    const st = window.__TABLE_STATE__;
+    const kw = st.search || "";
+    const filtered = [];
+
+    for (let i = 0; i < banGhiHoanThien.length; i++) {
+        const d = banGhiHoanThien[i];
+        if (st.filter === "fail" && d.is_hop_le) continue;
+        if (st.filter === "pass" && !d.is_hop_le) continue;
+        if (kw) {
+            const hay = (
+                String(d.serial || "") + " " +
+                String(d.file_name || "") + " " +
+                String(d.ten_cong_to || "") + " " +
+                String(d.MA_KH || "") + " " +
+                String(d.TEN_KH || "")
+            ).toLowerCase();
+            if (hay.indexOf(kw) === -1) continue;
+        }
+        filtered.push({ d: d, idx: i });
+    }
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / st.pageSize));
+    if (st.page > totalPages) st.page = totalPages;
+    if (st.page < 1) st.page = 1;
+
+    const start = (st.page - 1) * st.pageSize;
+    const end = Math.min(total, start + st.pageSize);
+    const htmlRows = [];
+
+    for (let k = start; k < end; k++) {
+        const { d, idx } = filtered[k];
         let isGioDung = (d.giai_doan === "SAU") ? d.is_tt60 : d.is_tt16;
         let badgeCls = d.is_hop_le ? "badge-green" : "badge-red";
         let stageCls = (d.giai_doan === "SAU") ? "stage-sau" : "stage-truoc";
 
-        // Tính tổng 3 biểu và độ lệch so với P Tổng (cho cả TRƯỚC và SAU)
         let sumGiao = d.b1_giao + d.b2_giao + d.b3_giao;
         let sumNhan = d.b1_nhan + d.b2_nhan + d.b3_nhan;
         let diffGiao = Math.abs(d.p_giao - sumGiao);
@@ -1715,7 +1728,6 @@ async function runFullProcess() {
                 ? `Cảnh báo: P Nhận Tổng (${d.p_nhan}) lệch ${diffNhan} kWh (> 2 kWh) so với tổng 3 biểu Nhận (${sumNhan})!`
                 : (isZeroNhanOk ? `Hợp lệ: Lệch ${diffNhan} kWh (≤ 2 kWh) do phần lẻ thập phân (< 1 kWh), mục Tariff đúng quy định.` : ""));
 
-        // Định dạng 2 cột Lệch P Giao & Lệch P Nhận: Lệch > 2 kWh hoặc sai nguồn Tariff thì tô đỏ cảnh báo
         let isDiffGiaoBad = diffGiao > 2 || hasErrRateGiao;
         let isDiffNhanBad = diffNhan > 2 || hasErrRateNhan;
         let styleDiffGiao = isDiffGiaoBad
@@ -1730,16 +1742,15 @@ async function runFullProcess() {
         let tipDiffGiao = `|P Giao Tổng (${d.p_giao.toLocaleString('en-US')}) - (B1+B2+B3 = ${sumGiao.toLocaleString('en-US')})| = ${diffGiao.toLocaleString('en-US')} kWh ${isDiffGiaoBad ? '(LỖI > 2 kWh hoặc sai Tariff!)' : '(Hợp lệ ≤ 2 kWh)'}`;
         let tipDiffNhan = `|P Nhận Tổng (${d.p_nhan.toLocaleString('en-US')}) - (B1+B2+B3 = ${sumNhan.toLocaleString('en-US')})| = ${diffNhan.toLocaleString('en-US')} kWh ${isDiffNhanBad ? '(LỖI > 2 kWh hoặc sai Tariff!)' : '(Hợp lệ ≤ 2 kWh)'}`;
 
-        // Kiểm tra dòng tiếp theo có cùng Serial công tơ hay sang công tơ mới để kẻ vạch đậm
         let nextRec = banGhiHoanThien[idx + 1];
         let isSameMeterNext = Boolean(nextRec && d.serial && d.serial !== "N/A" && nextRec.serial === d.serial);
         let borderPairCls = isSameMeterNext ? "pair-inner-row" : "pair-end-row";
 
-        let tr = document.createElement('tr');
-        tr.className = `${(d.giai_doan === "SAU") ? "row-sau" : "row-truoc"} ${borderPairCls}`;
+        let rowCls = `${(d.giai_doan === "SAU") ? "row-sau" : "row-truoc"} ${borderPairCls}`;
         let gioTdCls = (d.giai_doan === "SAU") ? "col-gio-sau" : "";
         let finalBadgeCls = isGioDung ? `${badgeCls} ${d.giai_doan === "SAU" ? "badge-dat-sau" : "badge-dat-truoc"}` : badgeCls;
-        tr.innerHTML = `
+
+        htmlRows.push(`<tr class="${rowCls}">
             <td>${idx + 1}</td>
             <td class="${stageCls}">${d.giai_doan}</td>
             <td class="col-filename">${d.file_name}</td>
@@ -1766,9 +1777,184 @@ async function runFullProcess() {
             <td class="${gioTdCls}">${taoChuoiGio(d.thuc_te_cn.T3, isGioDung, d.thuc_te_cn.merged_map, "T3")}</td>
             <td class="${gioTdCls}">${taoChuoiGio(d.thuc_te_cn.T1, isGioDung, d.thuc_te_cn.merged_map, "T1")}</td>
             <td class="${gioTdCls}"><span class="${finalBadgeCls}">${d.text_ket_qua}</span></td>
-        `;
-        tbody.appendChild(tr);
+        </tr>`);
+    }
+
+    tbody.innerHTML = htmlRows.length
+        ? htmlRows.join("")
+        : `<tr><td colspan="26" style="text-align:center;padding:18px;color:#64748b;">Không có dòng nào khớp điều kiện lọc.</td></tr>`;
+
+    const infoEl = document.getElementById('proPageInfo');
+    const prevBtn = document.getElementById('proBtnPrev');
+    const nextBtn = document.getElementById('proBtnNext');
+    if (infoEl) {
+        infoEl.textContent = total === 0
+            ? "0 dòng"
+            : `Hiển thị ${(start + 1).toLocaleString('en-US')}–${end.toLocaleString('en-US')} / ${total.toLocaleString('en-US')} dòng (Trang ${st.page}/${totalPages})`;
+    }
+    if (prevBtn) prevBtn.disabled = (st.page <= 1);
+    if (nextBtn) nextBtn.disabled = (st.page >= totalPages);
+}
+
+async function runFullProcess() {
+    let activeList = [];
+    if (isDualUploadMode) {
+        cachedTruocFiles.forEach(f => activeList.push({ file: f, forced: "TRƯỚC" }));
+        cachedSauFiles.forEach(f => activeList.push({ file: f, forced: "SAU" }));
+    } else {
+        cachedAllFiles.forEach(f => activeList.push({ file: f, forced: null }));
+    }
+
+    if (activeList.length === 0) return;
+
+    // 1. Bắt buộc chọn Mã đơn vị (HN01 - HN12)
+    const maDv = (document.getElementById('maDonViSelect') || {}).value || "";
+    if (!maDv) {
+        const sel = document.getElementById('maDonViSelect');
+        if (sel) { sel.style.border = "2px solid #dc2626"; sel.focus(); }
+        alert("⚠️ Vui lòng chọn Mã Công ty Điện lực (HN01 – HN12) ở thanh phía trên trước khi đối soát!");
+        return;
+    }
+
+    // 2. Giới hạn bản Dùng thử tối đa 2 file PDF
+    if (!laQuyenPro() && activeList.length > 2) {
+        moModalBanQuyen(`Bạn vừa nạp ${activeList.length} file PDF. Chế độ Dùng thử chỉ hỗ trợ tối đa 2 file/lượt!`);
+        return;
+    }
+
+    // Khóa lượt chạy để tránh đè nhau nếu bấm nạp liên tiếp
+    const myRunId = ++window.__PROCESS_RUN_ID__;
+
+    // 3. Ghi nhận lượt đối soát về Google Sheet theo đúng Mã đơn vị
+    const sigCheck = maDv + "|" + activeList.map(x => x.file.name + "_" + x.file.size).join(",");
+    if (sigCheck !== window.__LAST_LOG_SIG__) {
+        window.__LAST_LOG_SIG__ = sigCheck;
+        ghiNhatKySuDung("CHECK", activeList.length, activeList.map(x => x.file.name).slice(0, 3).join(", "));
+    }
+
+    const resultSec = document.getElementById('resultSection');
+    const banner = document.getElementById('statusBanner');
+    resultSec.style.display = 'block';
+    banner.className = 'status-banner status-wait';
+
+    const mode = document.getElementById('loaiCongTo').value;
+    const parseSig = mode + "|" + activeList.map(x => (x.forced || "") + ":" + x.file.name + "_" + x.file.size + "_" + (x.file.lastModified || 0)).join("|");
+
+    let danhSachTho = [];
+
+    // Dùng lại bộ đệm PDF nếu danh sách file và loại công tơ không đổi (ví dụ vừa nạp/đổi file Excel CMIS)
+    if (window.__CACHE_PARSE_SIG__ === parseSig && Array.isArray(window.__CACHE_DANH_SACH_THO__)) {
+        banner.innerHTML = `⚡ Đang đồng bộ lại ${activeList.length.toLocaleString('en-US')} file từ bộ nhớ đệm...`;
+        await new Promise(r => setTimeout(r, 0));
+        danhSachTho = window.__CACHE_DANH_SACH_THO__.map(rec => Object.assign({}, rec));
+    } else {
+        const totalFiles = activeList.length;
+        const BATCH_SIZE = 8; // Đọc cuốn chiếu 8 file/nhịp để vừa nhanh vừa không phình RAM
+        const startTime = performance.now();
+        let doneCount = 0;
+
+        for (let i = 0; i < totalFiles; i += BATCH_SIZE) {
+            if (myRunId !== window.__PROCESS_RUN_ID__) return;
+            const batch = activeList.slice(i, i + BATCH_SIZE);
+
+            const batchResults = await Promise.all(batch.map(async (item) => {
+                try {
+                    return await parseSinglePdfFile(item.file, mode, item.forced);
+                } catch (err) {
+                    console.error("Lỗi đọc file:", item.file.name, err);
+                    return null;
+                }
+            }));
+
+            for (let r of batchResults) {
+                if (r) danhSachTho.push(r);
+            }
+
+            doneCount = Math.min(totalFiles, i + batch.length);
+            const pct = Math.round((doneCount / totalFiles) * 100);
+            const elapsedSec = (performance.now() - startTime) / 1000;
+            const etaSec = doneCount > 0 ? Math.max(0, Math.round((elapsedSec / doneCount) * (totalFiles - doneCount))) : 0;
+
+            banner.innerHTML = `⏳ Đang phân tích <b>${doneCount.toLocaleString('en-US')} / ${totalFiles.toLocaleString('en-US')}</b> file (${pct}%)${totalFiles > 30 ? ` — dự kiến còn ~${etaSec} giây` : ""}...
+                <div style="margin-top:6px;height:7px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
+                    <div style="width:${pct}%;height:100%;background:#0284c7;transition:width 0.15s;"></div>
+                </div>`;
+
+            // Nhả luồng cho trình duyệt cập nhật thanh % và dọn rác RAM
+            await new Promise(r => setTimeout(r, 0));
+        }
+
+        if (myRunId !== window.__PROCESS_RUN_ID__) return;
+        window.__CACHE_PARSE_SIG__ = parseSig;
+        window.__CACHE_DANH_SACH_THO__ = danhSachTho.map(rec => Object.assign({}, rec));
+    }
+
+    // GOM NHÓM THEO SERIAL BẰNG MAP O(N) — GIỮ NGUYÊN THỨ TỰ NHƯ CŨ
+    banGhiHoanThien = [];
+    const serialMap = new Map();
+    for (let i = 0; i < danhSachTho.length; i++) {
+        const d = danhSachTho[i];
+        if (!serialMap.has(d.serial)) serialMap.set(d.serial, []);
+        serialMap.get(d.serial).push(d);
+    }
+
+    let passCount = 0, failCount = 0;
+
+    serialMap.forEach(cungSerial => {
+        // Sắp xếp trong nội bộ cùng 1 chiếc công tơ: ưu tiên SL LP tăng dần, nếu bằng nhau ưu tiên TRƯỚC / L1 đứng trước
+        cungSerial.sort((a, b) => {
+            if (a.lan_cai_dat !== b.lan_cai_dat) return a.lan_cai_dat - b.lan_cai_dat;
+            if (a.forced_stage === "TRƯỚC" && b.forced_stage !== "TRƯỚC") return -1;
+            if (a.forced_stage !== "TRƯỚC" && b.forced_stage === "TRƯỚC") return 1;
+            return a.file_name.localeCompare(b.file_name);
+        });
+
+        cungSerial.forEach((fd, idx) => {
+            if (cungSerial.length === 1) {
+                if (fd.forced_stage === "TRƯỚC") {
+                    fd.giai_doan = "TRƯỚC";
+                    fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
+                    fd.is_hop_le = fd.is_tt16;
+                } else if (fd.forced_stage === "SAU") {
+                    fd.giai_doan = "SAU";
+                    fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: SAI GIỜ TT60";
+                    fd.is_hop_le = fd.is_tt60;
+                } else {
+                    if (fd.is_tt60) { fd.giai_doan = "SAU"; fd.text_ket_qua = "● ĐẠT (TT60)"; fd.is_hop_le = true; }
+                    else if (fd.is_tt16) { fd.giai_doan = "TRƯỚC"; fd.text_ket_qua = "● ĐẠT (TT16)"; fd.is_hop_le = true; }
+                    else { fd.giai_doan = "CHƯA RÕ"; fd.text_ket_qua = "● SAI GIỜ"; fd.is_hop_le = false; }
+                }
+            } else {
+                if (idx === 0) {
+                    fd.giai_doan = "TRƯỚC";
+                    fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
+                    fd.is_hop_le = fd.is_tt16;
+                } else {
+                    fd.giai_doan = "SAU";
+                    fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: VẪN GIỮ GIỜ CŨ";
+                    fd.is_hop_le = fd.is_tt60;
+                }
+            }
+
+            fd.is_zero_3bieu = (fd.b1_giao + fd.b2_giao + fd.b3_giao + fd.b1_nhan + fd.b2_nhan + fd.b3_nhan) === 0;
+
+            // VLOOKUP từ Excel CMIS
+            let sRaw = String(fd.serial || '').trim();
+            let sNorm = sRaw.padStart(12, '0');
+            let sNoZero = sRaw.replace(/^0+/, '') || '0';
+            let khMatch = dictExcelCMIS[sNorm] || dictExcelCMIS[sRaw] || dictExcelCMIS[sNoZero];
+            if (khMatch) {
+                Object.assign(fd, khMatch);
+            }
+
+            if (fd.is_hop_le) passCount++; else failCount++;
+            banGhiHoanThien.push(fd);
+        });
     });
+
+    // VẼ TRANG 1 BẢNG KẾT QUẢ (TOÀN BỘ DỮ LIỆU VẪN NẰM ĐỦ TRONG banGhiHoanThien)
+    window.__TABLE_STATE__.page = 1;
+    renderBanGhiTablePage();
 
     document.getElementById('statTotal').innerText = banGhiHoanThien.length;
     document.getElementById('statPass').innerText = passCount;
