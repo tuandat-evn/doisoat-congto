@@ -1107,9 +1107,10 @@ function phanTichKhungGioDTS(matches, targetDay) {
 
 function xuLyFileDts27Do(text) {
     let clean = text.replace(/"/g, '');
-    let soM = clean.match(/Số công tơ:\s*(\d+)/i);
-    let slM = clean.match(/Số lần lập trình[\s\S]*?0\.0\.96\.2\.0\.255[\s\,\n]*(\d+)/i);
-    let tgM = clean.match(/\(1 GN\) Thời gian lập trình[\s\S]*?Ngày Thời gian[\s\,\n]*([\d\-\: ]+)/i);
+    let soM = clean.match(/Số công tơ:\s*(\d+)/i) || clean.match(/0\.0\.96\.1\.0\.255[\s\,\|\:\n]*(\d+)/i);
+    let slM = clean.match(/Số lần lập trình[\s\S]*?0\.0\.96\.2\.0\.255[\s\,\|\:\n]*(\d+)/i);
+    let tgM = clean.match(/\(1 GN\)\s*Thời gian lập trình[\s\S]*?Ngày Thời gian[\s\,\|\:\n]*(\d{2}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/i)
+           || clean.match(/\(1 GN\)\s*Thời gian lập trình[\s\S]*?Ngày Thời gian[\s\,\|\:\n]*([\d][\d\-\: ]+)/i);
     let ngayLt = "N/A";
     if (tgM) {
         let raw = tgM[1].trim();
@@ -1126,7 +1127,7 @@ function xuLyFileDts27Do(text) {
     let thucTeCn = phanTichKhungGioDTS(matchesGio, '2');
 
     const getObis = (obis) => {
-        let r = new RegExp(obis.replace(/\./g, '\\.') + '[\\s\\,\\n\\$]*([\\d\\.]+)');
+        let r = new RegExp(obis.replace(/\./g, '\\.') + '[\\s\\,\\|\\:\\n\\$]*([\\d\\.]+)');
         let mt = clean.match(r);
         return mt ? Math.trunc(parseFloat(mt[1])) : 0;
     };
