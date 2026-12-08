@@ -512,6 +512,9 @@
                 <button id="btnExcel" class="btn-action btn-excel" onclick="xuatExcelTongHop()">
                     📊 Xuất Báo Cáo Excel Tổng Hợp
                 </button>
+                <button id="btnExcelLoi" class="btn-action" onclick="xuatExcelLoi()" style="background:linear-gradient(135deg,#dc2626,#b91c1c); color:#ffffff;">
+                 🚨 Xuất Excel Cảnh Báo / Cần Rà Soát
+             </button>
             </div>
 
             <!-- BẢNG ĐỐI SOÁT 26 CỘT (THÊM 2 CỘT LỆCH P GIAO & LỆCH P NHẬN) -->
@@ -2605,6 +2608,33 @@ async function xuatExcelTongHop() {
         dictMasterCMIS: dictMasterCMIS
     });
     if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Tổng hợp");
+}
+
+    // XUẤT EXCEL RIÊNG CÁC TRƯỜNG HỢP SAI GIỜ / CẦN RÀ SOÁT (KHỚP ĐÚNG Ô ĐỎ)
+async function xuatExcelLoi() {
+    if (!laQuyenPro()) {
+        moModalBanQuyen("Chức năng Xuất Báo Cáo Excel chỉ mở cho các đơn vị đã kích hoạt bản quyền.");
+        return;
+    }
+    if (!Array.isArray(banGhiHoanThien) || banGhiHoanThien.length === 0) {
+        alert("Chưa có dữ liệu đối soát để xuất Excel!");
+        return;
+    }
+
+    // Lọc đúng các ca ở ô đỏ (Sai giờ / Cần rà soát)
+    const dsLoi = banGhiHoanThien.filter(d => !d.is_hop_le);
+    if (dsLoi.length === 0) {
+        alert("🎉 Tuyệt vời! Không có trường hợp nào bị Sai giờ / Cần rà soát.");
+        return;
+    }
+
+    const soDong = await window.__PRO_XUAT_EXCEL__({
+        banGhiHoanThien: dsLoi,
+        dictExcelCMIS: dictExcelCMIS,
+        dictMasterCMIS: dictMasterCMIS,
+        tenFilePrefix: "Bao_Cao_SAI_GIO_Can_Ra_Soat"
+    });
+    if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Sai giờ / Cần rà soát");
 }
     // =========================================================================
 // CHUYỂN ĐỔI EXCEL CÔNG TƠ (.xls/.xlsx) SANG PDF CHUẨN A4 (KHÔNG VỠ ĐỊNH DẠNG)
