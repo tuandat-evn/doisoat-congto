@@ -2610,7 +2610,7 @@ async function xuatExcelTongHop() {
     if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Tổng hợp");
 }
 
-    // XUẤT EXCEL RIÊNG CÁC TRƯỜNG HỢP SAI GIỜ / CẦN RÀ SOÁT (KHỚP ĐÚNG Ô ĐỎ)
+    // XUẤT EXCEL RIÊNG CÁC TRƯỜNG HỢP SAI GIỜ / CẢNH BÁO QC (LOẠI TRỪ GELEX 2019 THIẾU SL LP)
 async function xuatExcelLoi() {
     if (!laQuyenPro()) {
         moModalBanQuyen("Chức năng Xuất Báo Cáo Excel chỉ mở cho các đơn vị đã kích hoạt bản quyền.");
@@ -2621,10 +2621,34 @@ async function xuatExcelLoi() {
         return;
     }
 
-    // Lọc đúng các ca ở ô đỏ (Sai giờ / Cần rà soát)
-    const dsLoi = banGhiHoanThien.filter(d => !d.is_hop_le);
+    const hasMaster = dictMasterCMIS && Object.keys(dictMasterCMIS).length > 0;
+    const khongCoMaster = (ser) => {
+        if (!hasMaster) return false;
+        const sRaw = String(ser || "").trim();
+        if (!sRaw || sRaw === "N/A") return true;
+        const sPad = sRaw.padStart(12, "0");
+        const sNoZero = sRaw.replace(/^0+/, "") || "0";
+        return !(dictMasterCMIS[sPad] || dictMasterCMIS[sRaw] || dictMasterCMIS[sNoZero]);
+    };
+
+    // Tách từng mục cảnh báo: bỏ qua riêng lưu ý Gelex 2019 thiếu SL LP, vẫn giữ nếu có lỗi khác kèm theo
+    const laLuuYGelex2019 = (txt) => /GLXME-40mG|đời\s*2019|chưa\s*xuất\s*mục\s*SL\s*LP/i.test(txt);
+    const coCanhBaoKhac = (d) => {
+        if (d.qc_trang_thai !== "CẢNH BÁO") return false;
+        const chiTiet = String(d.qc_chi_tiet || "").trim();
+        if (!chiTiet) return true;
+        const cacMuc = chiTiet.split(/\s*(?:[;|\n]|•)\s*/).map(s => s.trim()).filter(Boolean);
+        return cacMuc.some(muc => !laLuuYGelex2019(muc));
+    };
+
+    const dsLoi = banGhiHoanThien.filter(d =>
+        !d.is_hop_le ||
+        coCanhBaoKhac(d) ||
+        khongCoMaster(d.serial)
+    );
+
     if (dsLoi.length === 0) {
-        alert("🎉 Tuyệt vời! Không có trường hợp nào bị Sai giờ / Cần rà soát.");
+        alert("🎉 Tuyệt vời! Không có trường hợp nào bị Sai giờ hay Cảnh báo lỗi cần rà soát.");
         return;
     }
 
@@ -2632,9 +2656,9 @@ async function xuatExcelLoi() {
         banGhiHoanThien: dsLoi,
         dictExcelCMIS: dictExcelCMIS,
         dictMasterCMIS: dictMasterCMIS,
-        tenFilePrefix: "Bao_Cao_SAI_GIO_Can_Ra_Soat"
+        tenFilePrefix: "Bao_Cao_CANH_BAO_Can_Ra_Soat"
     });
-    if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Sai giờ / Cần rà soát");
+    if (soDong > 0) ghiNhatKySuDung("XUAT_EXCEL", soDong, "Xuất Excel Cảnh báo / Cần rà soát");
 }
     // =========================================================================
 // CHUYỂN ĐỔI EXCEL CÔNG TƠ (.xls/.xlsx) SANG PDF CHUẨN A4 (KHÔNG VỠ ĐỊNH DẠNG)
