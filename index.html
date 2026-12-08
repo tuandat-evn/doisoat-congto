@@ -996,16 +996,22 @@ function phanTichKhungGioGelex(textDay) {
     return ketQua;
 }
 
-function xuLyFileGelex(text) {
+function xuLyFileGelex(text, fileName = "") {
+    let isNoRead = /\bno\s*[\-_]?\s*read\b/i.test(text);
+    let hasChiSoTable = /(?:1\.0\.)?1\.8\.0\b|kWh|kvarh|Chỉ\s*số|Điện\s*năng|Thanh\s*ghi/i.test(text);
+    let isThieuChiSo = !hasChiSoTable;
+
     let soM = text.match(/Số\s*SX:\s*0*(\d+)/i) || text.match(/Số\s*hiệu\s*sản\s*xuất[\s\S]{1,40}?\b0*(\d{7,12})\b/i);
+    let serialVal = soM ? soM[1].trim() : tachSerialTuTenFile(fileName);
+
     let tenM = text.match(/Tên\s*công\s*tơ[\s|:\n]*([A-Za-z0-9\-]+)/i);
     let isCe14 = /0\.0\.C\.1\.0|D285M42|1\.0\.1\.8\.0/i.test(text);
-    let tenCongTo = tenM ? tenM[1].trim() : (isCe14 ? "GELEX CE-14" : "GELEX");
+    let tenCongTo = tenM
+        ? tenM[1].trim()
+        : (isCe14 ? "GELEX CE-14" : (isNoRead ? "GELEX (Lỗi noRead)" : (isThieuChiSo ? "GELEX (Thiếu trang PDF)" : "GELEX")));
 
     let slM = text.match(/Số\s*lần\s*lập\s*trình[\s|:\n]*(\d+)/i);
 
-    // Hỗ trợ định dạng YY-MM-DD HH:mm của dòng 1 pha CE-14 ("Thời gian lập trình lần cuối | 26-11-12 11:33")
-    // Chỉ lấy đúng mục "Thời gian lập trình (lần) cuối", hỗ trợ cả 1 hoặc 2 chữ số cho Ngày/Tháng/Giờ/Phút/Giây
     let ngayLapTrinh = "Không có";
     let tgCe14M = text.match(/Thời\s*gian\s*lập\s*trình\s*(?:lần\s*)?cuối[\s|:\n]*(\d{2})-(\d{2})-(\d{2})\s+(\d{1,2}:\d{1,2}(?::\d{1,2})?)/i);
     if (tgCe14M) {
@@ -1025,7 +1031,6 @@ function xuLyFileGelex(text) {
         }
     }
 
-    // Tự động bắt cả mẫu 304 (Ngày 1/2), mẫu 305 (Biểu giá theo ngày DT1/DT2) và mẫu 101 CE-14 (Cấu hình biểu giá ngày DT1/DT2)
     let strNgay1 = "", strNgay2 = "";
     let mNgay1 = text.match(/Ngày 1\s*([\s\S]*?)(?:\n\s*Ngày 2|$)/i);
     let mNgay2 = text.match(/Ngày 2\s*([\s\S]*?)(?:\n\s*Cấu hình tuần|$)/i);
@@ -1051,7 +1056,6 @@ function xuLyFileGelex(text) {
         return isNaN(v) ? 0 : Math.trunc(v);
     };
 
-    // Kiểm tra chuẩn TT16 và TT60 (cả Ngày thường DT1 và Chủ nhật DT2)
     let isTt16Nt = arrEqual(thucTeNt.T1, TT16_T1) && arrEqual(thucTeNt.T2, TT16_T2) && arrEqual(thucTeNt.T3, TT16_T3);
     let isTt16Cn = arrEqual(thucTeCn.T1, ["04:00-22:00"]) && arrEqual(thucTeCn.T2, []) && arrEqual(thucTeCn.T3, ["00:00-04:00", "22:00-24:00"]);
     let isTt16 = isTt16Nt && (thucTeCn.T1.length === 0 || isTt16Cn);
@@ -1060,7 +1064,6 @@ function xuLyFileGelex(text) {
     let isTt60Cn = arrEqual(thucTeCn.T1, ["06:00-24:00"]) && arrEqual(thucTeCn.T2, []) && arrEqual(thucTeCn.T3, ["00:00-06:00"]);
     let isTt60 = isTt60Nt && (thucTeCn.T1.length === 0 || isTt60Cn);
 
-    // Tổng hợp chi tiết gộp mốc (nếu có) để báo lên hộp Radar QC
     let gopGioInfo = [];
     if (thucTeNt.details && thucTeNt.details.length > 0) {
         gopGioInfo.push(`<b>Thứ 2 ➔ Thứ 7 (DT1):</b> ${thucTeNt.details.join(" | ")}`);
@@ -1071,7 +1074,7 @@ function xuLyFileGelex(text) {
 
     return {
         ten_cong_to: tenCongTo,
-        serial: soM ? soM[1].trim() : "N/A",
+        serial: serialVal,
         tu: "1.0", ti: "1.0",
         lan_cai_dat: slM ? parseInt(slM[1], 10) : 0,
         ngay_lap_trinh: ngayLapTrinh,
@@ -1079,6 +1082,9 @@ function xuLyFileGelex(text) {
         p_nhan: getObis("2\\.8\\.0"), b1_nhan: getObis("2\\.8\\.1"), b2_nhan: getObis("2\\.8\\.2"), b3_nhan: getObis("2\\.8\\.3"),
         q_giao: getObis("3\\.8\\.0"), q_nhan: getObis("4\\.8\\.0"),
         is_tt16: isTt16, is_tt60: isTt60,
+        is_noread: isNoRead,
+        is_thieu_chi_so: isThieuChiSo,
+        is_missing_tables: isNoRead || isThieuChiSo,
         thuc_te_nt: thucTeNt, thuc_te_cn: thucTeCn,
         gop_gio_details: gopGioInfo
     };
@@ -1574,21 +1580,64 @@ function taoChuoiGio(ds, isDat, mergedMap = null, bieuKey = "") {
     }).join("<br>");
 }
 
+function tachSerialTuTenFile(fileName = "") {
+    if (!fileName) return "N/A";
+    let mPrefix = fileName.match(/(?:0?305|0?304|0?101|0?587|0?580|0?636)\d{4}[\.\-_]?(\d{7,12})(?=[^0-9]|$)/);
+    if (mPrefix) return mPrefix[1];
+    let cleaned = fileName.replace(/_\d{8}(?=[^0-9]|$)/g, "");
+    let mFallback = cleaned.match(/(?:^|[^0-9])(\d{8,12})(?=[^0-9]|$)/);
+    return mFallback ? mFallback[1] : "N/A";
+}
+
+function taoBanGhiPdfLoi(fileName = "", low = "") {
+    const isNoRead = /\bno\s*[\-_]?\s*read\b/i.test(low);
+    let loai = "KHÔNG XÁC ĐỊNH";
+    if (/(?:^|[^0-9])0?(?:305|304|101)\d{4}/.test(fileName)) loai = "GELEX";
+    else if (/(?:^|[^0-9])0?587\d{4}/.test(fileName)) loai = "HHM";
+    else if (/(?:^|[^0-9])0?580\d{4}/.test(fileName)) loai = "DTS27";
+    else if (/(?:^|[^0-9])0?636\d{4}/.test(fileName)) loai = "ELSTER";
+
+    return {
+        ten_cong_to: isNoRead ? `${loai} (Lỗi noRead)` : `${loai} (Thiếu trang / Lỗi PDF)`,
+        serial: tachSerialTuTenFile(fileName),
+        tu: "1.0", ti: "1.0",
+        lan_cai_dat: 0,
+        ngay_lap_trinh: "Không có",
+        p_giao: 0, b1_giao: 0, b2_giao: 0, b3_giao: 0,
+        p_nhan: 0, b1_nhan: 0, b2_nhan: 0, b3_nhan: 0,
+        q_giao: 0, q_nhan: 0,
+        is_tt16: false, is_tt60: false,
+        is_noread: isNoRead,
+        is_thieu_chi_so: true,
+        is_missing_tables: true,
+        thuc_te_nt: { T1: [], T2: [], T3: [] },
+        thuc_te_cn: { T1: [], T2: [], T3: [] },
+        gop_gio_details: []
+    };
+}
+
 async function parseSinglePdfFile(file, mode, forcedStage = null) {
     let pdfObj = await extractTextFromPDF(file);
     let text = pdfObj.standard;
     let low = (pdfObj.standard + "\n" + pdfObj.twoCol).toLowerCase();
     let data = null;
 
+    const isElsterPdf = low.includes("elster") || low.includes("a1700") ||
+                        low.includes("import wh") || low.includes("day number") ||
+                        low.includes("switching time") || low.includes("tariff checksum") ||
+                        low.includes("current values");
+
     if (mode === "AUTO") {
-        if (low.includes("tên công tơ") || low.includes("số sx:")) data = xuLyFileGelex(text);
+        if (low.includes("tên công tơ") || low.includes("số sx:")) data = xuLyFileGelex(text, file.name);
         else if (low.includes("thông tin công tơ")) data = xuLyFileDts27Do(text);
         else if (low.includes("program counter") || low.includes("ct value") || low.includes("sf80m") || low.includes("day tariff schedule")) data = xuLyFilePsmart(text);
         else if (low.includes("hhm") || low.includes("đọc thanh ghi điện năng") || low.includes("đọc_nhận dạng công tơ")) data = xuLyFileHhm(text);
         else if (low.includes("vse") || low.includes("nbg")) data = xuLyFileVinasino(text);
         else if (low.includes("meter number:") || low.includes("configuration program")) data = xuLyFileDts27Xanh(text);
-        else data = xuLyFileElster(pdfObj, file.name);
-    } else if (mode === "GELEX") data = xuLyFileGelex(text);
+        else if (low.includes("thông số công tơ") || low.includes("cấu hình biểu giá ngày") || low.includes("biểu giá theo ngày")) data = xuLyFileGelex(text, file.name);
+        else if (isElsterPdf) data = xuLyFileElster(pdfObj, file.name);
+        else data = taoBanGhiPdfLoi(file.name, low);
+    } else if (mode === "GELEX") data = xuLyFileGelex(text, file.name);
     else if (mode === "ELSTER") data = xuLyFileElster(pdfObj, file.name);
     else if (mode === "DTS27_DO") data = xuLyFileDts27Do(text);
     else if (mode === "DTS27_XANH") data = xuLyFileDts27Xanh(text);
@@ -1596,6 +1645,9 @@ async function parseSinglePdfFile(file, mode, forcedStage = null) {
     else if (mode === "HHM") data = xuLyFileHhm(text);
     else if (mode === "VINASINO") data = xuLyFileVinasino(text);
 
+    if (/\bno\s*[\-_]?\s*read\b/i.test(low)) {
+        data.is_noread = true;
+    }
     data.file_name = file.name;
     data.forced_stage = forcedStage || detectStageHintFromFilename(file.name);
     return data;
@@ -1954,6 +2006,14 @@ async function runFullProcess() {
                 }
             }
 
+            // CHẶN CỨNG FILE PDF LỖI NOREAD & THIẾU TRANG / THIẾU BẢNG CHỈ SỐ
+            if (fd.is_noread) {
+                fd.is_hop_le = false;
+                fd.text_ket_qua = "❌ LỖI PDF: noRead (CHƯA ĐỌC CTO)";
+            } else if (fd.is_thieu_chi_so) {
+                fd.is_hop_le = false;
+                fd.text_ket_qua = "❌ THIẾU TRANG / CHỈ SỐ (CẦN RÀ SOÁT)";
+            }
             fd.is_zero_3bieu = (fd.b1_giao + fd.b2_giao + fd.b3_giao + fd.b1_nhan + fd.b2_nhan + fd.b3_nhan) === 0;
 
             // VLOOKUP từ Excel CMIS
