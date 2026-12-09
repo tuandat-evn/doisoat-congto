@@ -2785,6 +2785,85 @@ async function taoBufferPdfTuExcel(file) {
             }
         });
         if (cleanRows.length === 0 || maxCols === 0) return;
+
+        // NHÁNH RIÊNG CHO DTS27 ĐỎ (.xls nhiều cột gộp ô -> gom gọn 4 cột chuẩn A4 dọc, không cắt chữ)
+        let dtsDoHeaderIdx = -1, colObis = -1, colCap = -1, colVal = -1;
+        for (let i = 0; i < Math.min(cleanRows.length, 15); i++) {
+            const joined = cleanRows[i].join(" ");
+            if (/Tên\s*mục/i.test(joined) && /\bOBIS\b/i.test(joined)) {
+                dtsDoHeaderIdx = i;
+                cleanRows[i].forEach((cell, cIdx) => {
+                    if (/^OBIS$/i.test(cell)) colObis = cIdx;
+                    else if (/Capture\s*Name/i.test(cell)) colCap = cIdx;
+                    else if (/Giá\s*trị/i.test(cell)) colVal = cIdx;
+                });
+                break;
+            }
+        }
+
+        if (dtsDoHeaderIdx !== -1 && colObis > 0 && colVal > colObis) {
+            if (sIdx > 0) content.push({ text: sheetName, bold: true, fontSize: 10, color: '#00338d', pageBreak: 'before', margin: [0, 0, 0, 6] });
+
+            // Phần tiêu đề & thông tin đầu trang (Số công tơ, Người dùng, Thời gian in)
+            for (let i = 0; i < dtsDoHeaderIdx; i++) {
+                const items = cleanRows[i].filter(v => v !== "" && !/^Trang$/i.test(v) && !/^\d+\/\d+$/.test(v));
+                if (items.length === 1) {
+                    content.push({ text: items[0], bold: true, fontSize: 12, color: '#00266b', alignment: 'center', margin: [0, 0, 0, 4] });
+                } else if (items.length > 1) {
+                    content.push({ text: items.join("   |   "), fontSize: 8.5, bold: true, color: '#1e293b', alignment: 'center', margin: [0, 0, 0, 6] });
+                }
+            }
+
+            const hasCap = colCap > colObis && colCap < colVal;
+            const tableBody = [];
+            const headerCells = hasCap
+                ? ['Tên mục', 'OBIS', 'Capture Name', 'Giá trị dữ liệu']
+                : ['Tên mục', 'OBIS', 'Giá trị dữ liệu'];
+            tableBody.push(headerCells.map(v => ({ text: v, bold: true, color: '#ffffff', fillColor: '#1e3a8a', alignment: 'left' })));
+
+            for (let i = dtsDoHeaderIdx + 1; i < cleanRows.length; i++) {
+                const r = cleanRows[i];
+                const joinRange = (from, to) => {
+                    const arr = [];
+                    for (let c = from; c < to && c < r.length; c++) {
+                        if (r[c]) arr.push(r[c]);
+                    }
+                    return arr.join(" ");
+                };
+                const cTen = joinRange(0, colObis);
+                const cObis = joinRange(colObis, hasCap ? colCap : colVal);
+                const cCap = hasCap ? joinRange(colCap, colVal) : "";
+                const cVal = joinRange(colVal, r.length);
+
+                if (hasCap) {
+                    tableBody.push([{ text: cTen }, { text: cObis }, { text: cCap }, { text: cVal }]);
+                } else {
+                    tableBody.push([{ text: cTen }, { text: cObis }, { text: cVal }]);
+                }
+            }
+
+            content.push({
+                table: {
+                    headerRows: 1,
+                    dontBreakRows: true,
+                    widths: hasCap ? [146, 86, 86, '*'] : [180, 96, '*'],
+                    body: tableBody
+                },
+                layout: {
+                    hLineWidth: () => 0.4,
+                    vLineWidth: () => 0.4,
+                    hLineColor: () => '#cbd5e1',
+                    vLineColor: () => '#cbd5e1',
+                    paddingLeft: () => 3,
+                    paddingRight: () => 3,
+                    paddingTop: () => 2.2,
+                    paddingBottom: () => 2.2
+                }
+            });
+            return;
+        }
+
+        // NHÁNH GỐC CHO DTS27 XANH & CÁC FILE EXCEL KHÁC (GIỮ NGUYÊN)
         if (maxCols > maxColsGlobal) maxColsGlobal = maxCols;
         if (sIdx > 0) content.push({ text: sheetName, bold: true, fontSize: 10, color: '#00338d', pageBreak: 'before', margin: [0, 0, 0, 6] });
 
@@ -2841,7 +2920,8 @@ async function taoBufferPdfTuExcel(file) {
                 }
             });
             const sum = colLens.reduce((a, b) => a + b, 0) || 1;
-            widths = colLens.map(l => Math.max(8, Math.round((l / sum) * 100)) + '%');
+            const minPct = Math.min(8, Math.floor(80 / maxCols));
+            widths = colLens.map(l => Math.max(minPct, Math.round((l / sum) * 100)) + '%');
             widths[widths.length - 1] = '*';
         }
 
@@ -2886,7 +2966,6 @@ async function taoBufferPdfTuExcel(file) {
     });
     return blob;
 }
-
 async function xuatPdfTuExcelDts27() {
     if (typeof pdfMake === 'undefined') {
         alert("⚠️ Chưa tải được thư viện pdfMake. Anh vui lòng kiểm tra mạng và bấm Ctrl + F5 rồi thử lại!");
