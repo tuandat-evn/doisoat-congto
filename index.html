@@ -1960,28 +1960,85 @@ async function runFullProcess() {
         window.__CACHE_DANH_SACH_THO__ = danhSachTho.map(rec => Object.assign({}, rec));
     }
 
-    // GOM NHÓM THEO SERIAL BẰNG MAP O(N) — GIỮ NGUYÊN THỨ TỰ NHƯ CŨ
+    // GOM NHÓM THEO SERIAL BẰNG MAP O(N) — CHẶN CỨNG LỆCH SERIAL (TÊN FILE ≠ RUỘT) & TRÙNG FILE
+    function kiemTraLechSerialTenFile(fileName, serialPdf) {
+        if (!fileName || !serialPdf || serialPdf === "N/A") return { isLech: false, serialTenFile: "" };
+        const sCore = String(serialPdf).trim().replace(/^0+/, "");
+        if (sCore.length < 6 || !/^\d+$/.test(sCore)) return { isLech: false, serialTenFile: "" };
+
+        const base = String(fileName).trim().replace(/\.(pdf|xls|xlsx)$/i, "");
+        if (base.replace(/[^0-9]/g, "").replace(/^0+/, "") === sCore) {
+            return { isLech: false, serialTenFile: "" };
+        }
+
+        const cleaned = base
+            .replace(/(?:^|[\s_\-\.])(?:\d{2}[\-\.]\d{2}[\-\.]20\d{2}|20\d{2}[\-\.]\d{2}[\-\.]\d{2})(?:L\d+)?(?=$|[\s_\-\.\(])/gi, " ")
+            .replace(/(?:^|[\s_\-\.])(?:[0-3]\d[01]\d20\d{2}|20\d{2}[01]\d[0-3]\d)(?:L\d+)?(?=$|[\s_\-\.\(])/gi, " ")
+            .replace(/(?:[\s_\-\.]L\d+|[\s_\-\.]\d{1,2}|\(\d+\))+$/gi, "");
+
+        const digitSeqs = cleaned.match(/\d{6,}/g);
+        if (!digitSeqs || digitSeqs.length === 0) return { isLech: false, serialTenFile: "" };
+
+        const digitsOnly = cleaned.replace(/[^0-9]/g, "");
+        if (digitsOnly.includes(sCore)) return { isLech: false, serialTenFile: "" };
+
+        const mPref = cleaned.match(/(?:0?305|0?304|0?101|0?580|0?582|0?587|0?636|0?550|0?551)\d{4}[\.\-_]?(\d{6,12})(?=[^0-9]|$)/);
+        let serialTen = "";
+        if (mPref) {
+            serialTen = mPref[1];
+        } else {
+            const cand = digitSeqs[digitSeqs.length - 1];
+            serialTen = (cand.length >= sCore.length + 6) ? cand.slice(-sCore.length) : cand;
+        }
+        return { isLech: true, serialTenFile: serialTen };
+    }
+
     banGhiHoanThien = [];
     const serialMap = new Map();
     for (let i = 0; i < danhSachTho.length; i++) {
         const d = danhSachTho[i];
-        if (!serialMap.has(d.serial)) serialMap.set(d.serial, []);
-        serialMap.get(d.serial).push(d);
+        d.is_lech_serial = false;
+        d.serial_ten_file = "";
+        if (!d.is_noread) {
+            const chkLech = kiemTraLechSerialTenFile(d.file_name, d.serial);
+            if (chkLech.isLech) {
+                d.is_lech_serial = true;
+                d.serial_ten_file = chkLech.serialTenFile;
+            }
+        }
+        // Tách riêng file bị lệch Serial để không ghép cặp làm vạ lây công tơ thật
+        const groupKey = d.is_lech_serial ? `__LECH_SERIAL__${i}` : d.serial;
+        if (!serialMap.has(groupKey)) serialMap.set(groupKey, []);
+        serialMap.get(groupKey).push(d);
     }
 
     let passCount = 0, failCount = 0;
 
     serialMap.forEach(cungSerial => {
-        // Sắp xếp trong nội bộ cùng 1 chiếc công tơ: ưu tiên SL LP tăng dần, nếu bằng nhau ưu tiên TRƯỚC / L1 đứng trước
+        // Sắp xếp trong nội bộ cùng 1 chiếc công tơ: SL LP tăng dần -> TRƯỚC/L1 (kể cả viết liền ngày) -> TT16 trước TT60 -> tên file
+        const getStageRank = (x) => {
+            if (x.forced_stage === "TRƯỚC") return 0;
+            if (x.forced_stage === "SAU") return 2;
+            const fn = String(x.file_name || "");
+            if (/(?:^|[\s_\-\.\d])L1(?=$|[\s_\-\.])/i.test(fn)) return 0;
+            if (/(?:^|[\s_\-\.\d])L2(?=$|[\s_\-\.])/i.test(fn)) return 2;
+            return 1;
+        };
         cungSerial.sort((a, b) => {
             if (a.lan_cai_dat !== b.lan_cai_dat) return a.lan_cai_dat - b.lan_cai_dat;
-            if (a.forced_stage === "TRƯỚC" && b.forced_stage !== "TRƯỚC") return -1;
-            if (a.forced_stage !== "TRƯỚC" && b.forced_stage === "TRƯỚC") return 1;
+            const rA = getStageRank(a), rB = getStageRank(b);
+            if (rA !== rB) return rA - rB;
+            if (a.is_tt16 && b.is_tt60) return -1;
+            if (a.is_tt60 && b.is_tt16) return 1;
             return a.file_name.localeCompare(b.file_name);
         });
 
         cungSerial.forEach((fd, idx) => {
-            if (cungSerial.length === 1) {
+            if (fd.is_lech_serial) {
+                fd.giai_doan = "LỖI FILE";
+                fd.is_hop_le = false;
+                fd.text_ket_qua = `❌ LỆCH SERIAL (TÊN: ${fd.serial_ten_file} ≠ RUỘT: ${fd.serial})`;
+            } else if (cungSerial.length === 1) {
                 if (fd.forced_stage === "TRƯỚC") {
                     fd.giai_doan = "TRƯỚC";
                     fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
@@ -1996,14 +2053,38 @@ async function runFullProcess() {
                     else { fd.giai_doan = "CHƯA RÕ"; fd.text_ket_qua = "● SAI GIỜ"; fd.is_hop_le = false; }
                 }
             } else {
-                if (idx === 0) {
-                    fd.giai_doan = "TRƯỚC";
-                    fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
-                    fd.is_hop_le = fd.is_tt16;
-                } else {
+                const allForcedSau = cungSerial.every(x => x.forced_stage === "SAU");
+                const allForcedTruoc = cungSerial.every(x => x.forced_stage === "TRƯỚC");
+                const allTt60 = cungSerial.every(x => x.is_tt60 && !x.is_tt16);
+
+                if (allForcedSau || allTt60) {
                     fd.giai_doan = "SAU";
-                    fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: VẪN GIỮ GIỜ CŨ";
-                    fd.is_hop_le = fd.is_tt60;
+                    if (idx === 0) {
+                        fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: SAI GIỜ TT60";
+                        fd.is_hop_le = fd.is_tt60;
+                    } else {
+                        fd.is_hop_le = false;
+                        fd.text_ket_qua = "❌ TRÙNG FILE SAU (CÙNG SERIAL)";
+                    }
+                } else if (allForcedTruoc) {
+                    fd.giai_doan = "TRƯỚC";
+                    if (idx === 0) {
+                        fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
+                        fd.is_hop_le = fd.is_tt16;
+                    } else {
+                        fd.is_hop_le = false;
+                        fd.text_ket_qua = "❌ TRÙNG FILE TRƯỚC (CÙNG SERIAL)";
+                    }
+                } else {
+                    if (idx === 0) {
+                        fd.giai_doan = "TRƯỚC";
+                        fd.text_ket_qua = fd.is_tt16 ? "● ĐẠT (TT16)" : "❌ SAI BIỂU GIÁ CŨ";
+                        fd.is_hop_le = fd.is_tt16;
+                    } else {
+                        fd.giai_doan = "SAU";
+                        fd.text_ket_qua = fd.is_tt60 ? "● ĐẠT (TT60)" : "❌ LỖI: VẪN GIỮ GIỜ CŨ";
+                        fd.is_hop_le = fd.is_tt60;
+                    }
                 }
             }
 
@@ -2011,7 +2092,7 @@ async function runFullProcess() {
             if (fd.is_noread) {
                 fd.is_hop_le = false;
                 fd.text_ket_qua = "❌ LỖI PDF: noRead (CHƯA ĐỌC CTO)";
-            } else if (fd.is_thieu_chi_so) {
+            } else if (!fd.is_lech_serial && fd.is_thieu_chi_so) {
                 fd.is_hop_le = false;
                 fd.text_ket_qua = "❌ THIẾU TRANG / CHỈ SỐ (CẦN RÀ SOÁT)";
             }
@@ -2109,13 +2190,22 @@ function chayRadarQC() {
         let diffGiao = Math.abs(d.p_giao - sumGiao3Bieu);
         let diffNhan = Math.abs(d.p_nhan - sumNhan3Bieu);
 
-        // Nếu bản thân kết quả biểu giá đã KHÔNG ĐẠT -> ghi nhận vào QC
-        if (!d.is_hop_le) {
+        // LỖI 0: Lệch Serial (Tên file ≠ Ruột file) & Trùng file cùng giai đoạn
+        if (d.is_lech_serial) {
+            canhBao.push(`🚨 <b>LỖI LƯU NHẦM FILE (${d.file_name}):</b> Tên file ghi công tơ <b>${d.serial_ten_file}</b> nhưng ruột file lại là công tơ <b>${d.serial}</b>! 👉 Kiểm tra và thay lại đúng file công tơ <b>${d.serial_ten_file}</b>!`);
+            d._qcWarns.push(`Lệch Serial: Tên file là ${d.serial_ten_file} nhưng ruột file là ${d.serial}`);
+        } else if (/TRÙNG FILE/i.test(d.text_ket_qua || "")) {
+            canhBao.push(`🚨 <b>${nhanCongTo} (${d.file_name}): TRÙNG FILE TRONG CÙNG LÔ!</b> (${stripHtml(d.text_ket_qua)}). 👉 Kiểm tra lọc bỏ file trùng!`);
+            d._qcWarns.push(`${stripHtml(d.text_ket_qua)}`);
+        } else if (!d.is_hop_le && !d.is_noread) {
             d._qcWarns.push(`Không đạt khung giờ biểu giá (${stripHtml(d.text_ket_qua)})`);
         }
 
-        // LỖI 1: File PDF xuất thiếu bảng thông số
-        if (d.is_missing_tables) {
+        // LỖI 1: Lỗi noRead hoặc File PDF xuất thiếu bảng thông số
+        if (d.is_noread) {
+            canhBao.push(`🚨 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}): LỖI PDF noRead (CHƯA ĐỌC ĐƯỢC CÔNG TƠ)!</b> 👉 Yêu cầu đọc và xuất lại file công tơ!`);
+            d._qcWarns.push(`Lỗi PDF noRead (chưa đọc được công tơ)`);
+        } else if (d.is_missing_tables) {
             canhBao.push(`📄 <b>${nhanCongTo} (${tenFileGiaiDoan} - ${d.file_name}): LỖI XUẤT FILE PDF THIẾU THÔNG SỐ!</b> File chỉ có bảng biểu giá (Tariff), thiếu bảng Chỉ số (Current Values) và Lịch sử lập trình. 👉 Yêu cầu xuất lại file đọc đầy đủ!`);
             d._qcWarns.push(`File PDF thiếu bảng chỉ số và lịch sử lập trình`);
         } else {
