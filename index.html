@@ -2289,7 +2289,29 @@ function chayRadarQC() {
         if (d._qcNotes.length > 0) chiTietArr.push(`[Lưu ý] ${d._qcNotes.join("; ")}`);
         d.qc_chi_tiet = chiTietArr.join(" ; ");
     }
-
+    // CHỐT NGẦM LỚP 2: Trong lô đã có file SAU (TT60) nhưng có công tơ chỉ đứng lẻ file TT16 -> cảnh báo tránh cài sót TT60 / thiếu file SAU
+    const serialCoSauTT60 = new Set(
+        banGhiHoanThien
+            .filter(x => !x.is_lech_serial && x.giai_doan === "SAU" && x.is_tt60)
+            .map(x => x.serial)
+    );
+    if (serialCoSauTT60.size > 0) {
+        const canhBaoLeTT16 = [];
+        for (let i = 0; i < banGhiHoanThien.length; i++) {
+            const d = banGhiHoanThien[i];
+            if (d.giai_doan === "TRƯỚC" && d.is_tt16 && !d.is_lech_serial && !d.is_noread && !serialCoSauTT60.has(d.serial)) {
+                const nhan = `Công tơ ${d.serial} (${d.ten_cong_to})`;
+                canhBaoLeTT16.push(`⚠️ <b>${nhan} (${d.file_name}): CHỈ CÓ FILE TT16, CHƯA CÓ FILE SAU (TT60)!</b> Trong lô đang có ${serialCoSauTT60.size.toLocaleString('en-US')} công tơ đạt TT60 nhưng công tơ này chỉ có biểu giá cũ TT16. 👉 Kiểm tra ngay xem <b>cài sót TT60</b> hay <b>thiếu file SAU</b>!`);
+                if (!Array.isArray(d._qcWarns)) d._qcWarns = [];
+                d._qcWarns.push(`Chỉ có file biểu giá cũ TT16, chưa có file SAU (TT60) — Kiểm tra cài sót TT60 hoặc thiếu file SAU`);
+                d.qc_trang_thai = "CẢNH BÁO";
+                let chiTietMoi = [...d._qcWarns];
+                if (Array.isArray(d._qcNotes) && d._qcNotes.length > 0) chiTietMoi.push(`[Lưu ý] ${d._qcNotes.join("; ")}`);
+                d.qc_chi_tiet = chiTietMoi.join(" ; ");
+            }
+        }
+        if (canhBaoLeTT16.length > 0) canhBao.unshift(...canhBaoLeTT16);
+    }
     const qcBox = document.getElementById('qcBox');
     const qcList = document.getElementById('qcList');
     if (canhBao.length > 0) {
