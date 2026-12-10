@@ -3769,7 +3769,7 @@ function epCotDangTextSheetJS(ws, textColIndexes, rowCount) {
     }
 }
 
-function xuatExcelDoiSoatTienDo() {
+async function xuatExcelDoiSoatTienDo() {
     if (dsTienDoBC.length === 0) {
         alert("⚠️ Vui lòng nạp file Excel Báo cáo Tiến độ trước!");
         return;
@@ -3780,71 +3780,254 @@ function xuatExcelDoiSoatTienDo() {
     }
 
     const { ketQuaChiTiet, dsCanXuLy, dsTongHopNguoi, dsNopThua } = tinhToanDoiSoatTienDo();
-    const wb = XLSX.utils.book_new();
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const stamp = `${pad2(now.getDate())}${pad2(now.getMonth() + 1)}${now.getFullYear()}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+    const fileName = `Bao_Cao_DOI_SOAT_Tien_Do_TT60_${stamp}.xlsx`;
 
-    // SHEET 1: TỔNG HỢP THEO NGƯỜI CÀI
+    // NHÁNH CHÍNH: XUẤT BẢNG CHUYÊN NGHIỆP BẰNG EXCELJS (ĐỒNG BỘ VỚI FILE TỔNG HỢP)
+    if (typeof ExcelJS !== "undefined" && ExcelJS && ExcelJS.Workbook) {
+        try {
+            const wb = new ExcelJS.Workbook();
+            wb.creator = "PC Thuong Tin - EVNHANOI";
+            wb.created = now;
+
+            const thinBorder = {
+                top: { style: "thin", color: { argb: "FFCBD5E1" } },
+                left: { style: "thin", color: { argb: "FFCBD5E1" } },
+                bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+                right: { style: "thin", color: { argb: "FFCBD5E1" } }
+            };
+            const fillHeaderBlue = { type: "pattern", pattern: "solid", fgColor: { argb: "FF00338D" } };
+            const fillHeaderOrange = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEA580C" } };
+            const fillHeaderTeal = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F766E" } };
+            const fillZebra = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+            const fillTotal = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+            const fillOk = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCFCE7" } };
+            const fillWarn = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
+            const fillWarnSoft = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFBEB" } };
+            const fillErr = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+            const fillNeutral = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+
+            const fontHeader = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+            const fontNormal = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+            const fontBold = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+            const fontOk = { name: "Calibri", size: 10, bold: true, color: { argb: "FF166534" } };
+            const fontWarn = { name: "Calibri", size: 10, bold: true, color: { argb: "FFB45309" } };
+            const fontWarnDetail = { name: "Calibri", size: 10, color: { argb: "FF92400E" } };
+            const fontErr = { name: "Calibri", size: 10, bold: true, color: { argb: "FFB91C1C" } };
+
+            const applyHeaderAndAutoFilter = (ws, headers, getHeaderFill) => {
+                const hr = ws.addRow(headers);
+                hr.height = 28;
+                hr.eachCell((cell, colIdx) => {
+                    const hName = headers[colIdx - 1];
+                    cell.font = fontHeader;
+                    cell.fill = getHeaderFill ? getHeaderFill(hName, colIdx) : fillHeaderBlue;
+                    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+                    cell.border = thinBorder;
+                });
+                ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+            };
+
+            const setColWidths = (ws, widths) => {
+                widths.forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
+            };
+
+            // =================================================================
+            // SHEET 1: TỔNG HỢP THEO NGƯỜI CÀI
+            // =================================================================
+            const ws1 = wb.addWorksheet("1_TONG_HOP_NGUOI_CAI", { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
+            const h1 = ["STT", "ĐỘI", "NHÓM", "NGƯỜI CÀI", "TỔNG BÁO CÁO ĐÃ CÀI", "ĐỦ & ĐẠT CHUẨN", "CÓ FILE NHƯNG LỖI / QC", "THIẾU FILE PDF", "TỶ LỆ ĐẠT (%)", "CHƯA CÀI (THEO BC)", "FILE NỘP THỪA NGOÀI BC"];
+            applyHeaderAndAutoFilter(ws1, h1, (h) => {
+                if (h === "CÓ FILE NHƯNG LỖI / QC" || h === "THIẾU FILE PDF") return fillHeaderOrange;
+                if (h === "FILE NỘP THỪA NGOÀI BC") return fillHeaderTeal;
+                return fillHeaderBlue;
+            });
+
+            let sumTong = 0, sumDat = 0, sumLoi = 0, sumThieu = 0, sumChua = 0, sumThua = 0;
+            dsTongHopNguoi.forEach((r, i) => {
+                sumTong += r.TONG_DA_CAI;
+                sumDat += r.DAT_CHUAN;
+                sumLoi += r.CO_FILE_NHUNG_LOI;
+                sumThieu += r.THIEU_FILE;
+                sumChua += r.CHUA_CAI_BC;
+                sumThua += r.NOP_THUA;
+
+                const tyLe = r.TONG_DA_CAI > 0 ? Number(((r.DAT_CHUAN / r.TONG_DA_CAI) * 100).toFixed(1)) : 0;
+                const row = ws1.addRow([
+                    i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI,
+                    r.TONG_DA_CAI, r.DAT_CHUAN, r.CO_FILE_NHUNG_LOI, r.THIEU_FILE,
+                    tyLe, r.CHUA_CAI_BC, r.NOP_THUA
+                ]);
+                row.height = 22;
+                row.eachCell({ includeEmpty: true }, (cell, c) => {
+                    cell.font = fontNormal;
+                    cell.border = thinBorder;
+                    if (i % 2 === 1) cell.fill = fillZebra;
+                    if (c === 1) {
+                        cell.alignment = { horizontal: "center", vertical: "middle" };
+                    } else if (c === 3) {
+                        cell.value = String(cell.value ?? "");
+                        cell.numFmt = "@";
+                        cell.alignment = { horizontal: "center", vertical: "middle" };
+                    } else if (c >= 5) {
+                        cell.alignment = { horizontal: "right", vertical: "middle" };
+                        cell.numFmt = (c === 9) ? "0.0" : "#,##0";
+                    } else {
+                        cell.alignment = { horizontal: "left", vertical: "middle" };
+                    }
+                    if (c === 6 && r.DAT_CHUAN > 0) { cell.fill = fillOk; cell.font = fontOk; }
+                    if (c === 7 && r.CO_FILE_NHUNG_LOI > 0) { cell.fill = fillWarn; cell.font = fontWarn; }
+                    if (c === 8 && r.THIEU_FILE > 0) { cell.fill = fillErr; cell.font = fontErr; }
+                    if (c === 9) { cell.font = tyLe >= 95 ? fontOk : (tyLe >= 80 ? fontWarn : fontErr); }
+                });
+            });
+
+            // Dòng TỔNG CỘNG cuối Sheet 1
+            const tyLeTong = sumTong > 0 ? Number(((sumDat / sumTong) * 100).toFixed(1)) : 0;
+            const totalRow = ws1.addRow(["", "TỔNG CỘNG", "", "", sumTong, sumDat, sumLoi, sumThieu, tyLeTong, sumChua, sumThua]);
+            totalRow.height = 24;
+            totalRow.eachCell({ includeEmpty: true }, (cell, c) => {
+                cell.font = fontBold;
+                cell.fill = fillTotal;
+                cell.border = thinBorder;
+                cell.alignment = { horizontal: c >= 5 ? "right" : (c === 2 ? "center" : "left"), vertical: "middle" };
+                if (c >= 5) cell.numFmt = (c === 9) ? "0.0" : "#,##0";
+            });
+            setColWidths(ws1, [7, 20, 13, 25, 20, 17, 22, 16, 15, 18, 22]);
+
+            // =================================================================
+            // HÀM DÙNG CHUNG CHO SHEET 2 (CẦN XỬ LÝ) & SHEET 3 (TOÀN BỘ)
+            // =================================================================
+            const hChiTiet = [
+                "STT", "SO_CTO", "DOI", "NHOM", "NGUOI_CAI", "NGAY_CAI", "TRANG_THAI_BC",
+                "MA_DD", "MA_KHANG", "TEN_KHANG", "TEN_TRAM", "GHI_CHU",
+                "TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC",
+                "THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "TEN_FILE_NOP"
+            ];
+            const orangeSetCT = new Set(["TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC"]);
+            const tealSetCT = new Set(["THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "TEN_FILE_NOP"]);
+            const textColsCT = new Set([2, 4, 8, 9, 18]); // 1-based: SO_CTO, NHOM, MA_DD, MA_KHANG, MA_DAI_TEN_FILE
+            const centerColsCT = new Set([1, 4, 6, 7, 13, 14, 15, 19]);
+            const colWidthsCT = [7, 16, 16, 10, 22, 13, 14, 20, 16, 30, 20, 16, 32, 13, 13, 44, 36, 21, 15, 36];
+
+            const buildSheetChiTiet = (sheetName, dataArr) => {
+                const ws = wb.addWorksheet(sheetName, { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
+                applyHeaderAndAutoFilter(ws, hChiTiet, (h) => orangeSetCT.has(h) ? fillHeaderOrange : (tealSetCT.has(h) ? fillHeaderTeal : fillHeaderBlue));
+
+                dataArr.forEach((r, i) => {
+                    const row = ws.addRow([
+                        i + 1, String(r.SO_CTO), r.DOI, String(r.NHOM), r.NGUOI_CAI, r.NGAY_CAI, r.TRANG_THAI_BC,
+                        String(r.MA_DD), String(r.MA_KHANG), r.TEN_KHANG, r.TEN_TRAM, r.GHI_CHU,
+                        r.TRANG_THAI_DOI_SOAT, r.CO_FILE_TRUOC, r.CO_FILE_SAU, r.CHI_TIET_LOI_QC,
+                        r.THU_MUC_NOP, String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE, r.TEN_FILE_NOP
+                    ]);
+                    const st = String(r.TRANG_THAI_DOI_SOAT || "");
+                    const isDat = st.startsWith("✅");
+                    const isLoi = st.startsWith("⚠️");
+                    const isThieu = st.startsWith("❌");
+
+                    row.eachCell({ includeEmpty: true }, (cell, c) => {
+                        cell.font = fontNormal;
+                        cell.border = thinBorder;
+                        if (i % 2 === 1) cell.fill = fillZebra;
+
+                        if (textColsCT.has(c)) {
+                            cell.value = (cell.value === undefined || cell.value === null) ? "" : String(cell.value);
+                            cell.numFmt = "@";
+                        }
+                        cell.alignment = {
+                            horizontal: centerColsCT.has(c) ? "center" : "left",
+                            vertical: "middle",
+                            wrapText: (c === 16)
+                        };
+
+                        if (c === 13) {
+                            if (isDat) { cell.fill = fillOk; cell.font = fontOk; }
+                            else if (isLoi) { cell.fill = fillWarn; cell.font = fontWarn; }
+                            else if (isThieu) { cell.fill = fillErr; cell.font = fontErr; }
+                            else { cell.fill = fillNeutral; }
+                        } else if (c === 16 && r.CHI_TIET_LOI_QC) {
+                            cell.fill = isThieu ? fillErr : fillWarnSoft;
+                            cell.font = isThieu ? fontErr : fontWarnDetail;
+                        }
+                    });
+                });
+                setColWidths(ws, colWidthsCT);
+            };
+
+            buildSheetChiTiet("2_CAN_XU_LY_THIEU_LOI", dsCanXuLy);
+            buildSheetChiTiet("3_TOAN_BO_BAO_CAO", ketQuaChiTiet);
+
+            // =================================================================
+            // SHEET 4: FILE NỘP THỪA NGOÀI DANH SÁCH BÁO CÁO
+            // =================================================================
+            const ws4 = wb.addWorksheet("4_NOP_THUA_NGOAI_BC", { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
+            const h4 = ["STT", "ĐỘI (THƯ MỤC)", "NHÓM (THƯ MỤC)", "NGƯỜI CÀI (THƯ MỤC)", "THƯ MỤC GỐC", "SERIAL RUỘT", "MÃ DÀI TÊN FILE", "NGÀY TÊN FILE", "GIAI ĐOẠN", "KẾT QUẢ TT60", "CẢNH BÁO QC", "TÊN FILE"];
+            applyHeaderAndAutoFilter(ws4, h4, (h) => {
+                if (h === "KẾT QUẢ TT60" || h === "CẢNH BÁO QC") return fillHeaderOrange;
+                if (h.includes("THƯ MỤC") || h === "MÃ DÀI TÊN FILE" || h === "NGÀY TÊN FILE") return fillHeaderTeal;
+                return fillHeaderBlue;
+            });
+
+            dsNopThua.forEach((r, i) => {
+                const row = ws4.addRow([
+                    i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.THU_MUC_GOC,
+                    String(r.SERIAL_RUOT), String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE,
+                    r.GIAI_DOAN, r.KET_QUA_TT60, r.CHI_TIET_LOI_QC, r.TEN_FILE
+                ]);
+                const isDat = String(r.KET_QUA_TT60 || "").includes("ĐẠT");
+                row.eachCell({ includeEmpty: true }, (cell, c) => {
+                    cell.font = fontNormal;
+                    cell.border = thinBorder;
+                    if (i % 2 === 1) cell.fill = fillZebra;
+
+                    if (c === 3 || c === 6 || c === 7) {
+                        cell.value = (cell.value === undefined || cell.value === null) ? "" : String(cell.value);
+                        cell.numFmt = "@";
+                    }
+                    cell.alignment = {
+                        horizontal: (c === 1 || c === 3 || c === 8 || c === 9 || c === 10) ? "center" : "left",
+                        vertical: "middle",
+                        wrapText: (c === 11)
+                    };
+                    if (c === 10) {
+                        cell.fill = isDat ? fillOk : fillErr;
+                        cell.font = isDat ? fontOk : fontErr;
+                    } else if (c === 11 && r.CHI_TIET_LOI_QC) {
+                        cell.fill = fillWarnSoft;
+                        cell.font = fontWarnDetail;
+                    }
+                });
+            });
+            setColWidths(ws4, [7, 18, 15, 24, 36, 16, 21, 15, 13, 28, 42, 36]);
+
+            const buffer = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            return;
+        } catch (err) {
+            console.warn("Lỗi xuất ExcelJS Đối soát, chuyển sang SheetJS dự phòng:", err);
+        }
+    }
+
+    // NHÁNH DỰ PHÒNG (NẾU KHÔNG CÓ EXCELJS)
+    const wb = XLSX.utils.book_new();
     const h1 = ["STT", "ĐỘI", "NHÓM", "NGƯỜI CÀI", "TỔNG BÁO CÁO ĐÃ CÀI", "ĐỦ & ĐẠT CHUẨN", "CÓ FILE NHƯNG LỖI / QC", "THIẾU FILE PDF", "TỶ LỆ ĐẠT (%)", "CHƯA CÀI (THEO BC)", "FILE NỘP THỪA NGOÀI BC"];
-    const d1 = dsTongHopNguoi.map((r, i) => [
-        i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.TONG_DA_CAI, r.DAT_CHUAN, r.CO_FILE_NHUNG_LOI, r.THIEU_FILE,
-        r.TONG_DA_CAI > 0 ? Number(((r.DAT_CHUAN / r.TONG_DA_CAI) * 100).toFixed(1)) : 0,
-        r.CHUA_CAI_BC, r.NOP_THUA
-    ]);
+    const d1 = dsTongHopNguoi.map((r, i) => [i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.TONG_DA_CAI, r.DAT_CHUAN, r.CO_FILE_NHUNG_LOI, r.THIEU_FILE, r.TONG_DA_CAI > 0 ? Number(((r.DAT_CHUAN / r.TONG_DA_CAI) * 100).toFixed(1)) : 0, r.CHUA_CAI_BC, r.NOP_THUA]);
     const ws1 = XLSX.utils.aoa_to_sheet([h1, ...d1]);
-    ws1["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 12 }, { wch: 24 }, { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 15 }, { wch: 14 }, { wch: 16 }, { wch: 20 }];
     epCotDangTextSheetJS(ws1, [2], d1.length);
     XLSX.utils.book_append_sheet(wb, ws1, "1_TONG_HOP_NGUOI_CAI");
-
-    // Hàm tạo sheet chi tiết (dùng chung cho Sheet 2 Cần Xử Lý và Sheet 3 Toàn Bộ)
-    const hChiTiet = [
-        "STT", "SO_CTO", "DOI", "NHOM", "NGUOI_CAI", "NGAY_CAI", "TRANG_THAI_BC",
-        "MA_DD", "MA_KHANG", "TEN_KHANG", "TEN_TRAM", "GHI_CHU",
-        "TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC",
-        "THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "TEN_FILE_NOP"
-    ];
-    const taoDongChiTiet = (arr) => arr.map((r, i) => [
-        i + 1, String(r.SO_CTO), r.DOI, String(r.NHOM), r.NGUOI_CAI, r.NGAY_CAI, r.TRANG_THAI_BC,
-        String(r.MA_DD), String(r.MA_KHANG), r.TEN_KHANG, r.TEN_TRAM, r.GHI_CHU,
-        r.TRANG_THAI_DOI_SOAT, r.CO_FILE_TRUOC, r.CO_FILE_SAU, r.CHI_TIET_LOI_QC,
-        r.THU_MUC_NOP, String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE, r.TEN_FILE_NOP
-    ]);
-    const colWidthsCT = [
-        { wch: 6 }, { wch: 16 }, { wch: 16 }, { wch: 10 }, { wch: 22 }, { wch: 13 }, { wch: 14 },
-        { wch: 20 }, { wch: 16 }, { wch: 28 }, { wch: 18 }, { wch: 18 },
-        { wch: 30 }, { wch: 12 }, { wch: 12 }, { wch: 42 },
-        { wch: 36 }, { wch: 20 }, { wch: 14 }, { wch: 36 }
-    ];
-
-    // SHEET 2: DANH SÁCH CẦN XỬ LÝ (THIẾU FILE / LỖI QC)
-    const d2 = taoDongChiTiet(dsCanXuLy);
-    const ws2 = XLSX.utils.aoa_to_sheet([hChiTiet, ...d2]);
-    ws2["!cols"] = colWidthsCT;
-    epCotDangTextSheetJS(ws2, [1, 3, 7, 8, 17], d2.length); // Ép Text: SO_CTO, NHOM, MA_DD, MA_KHANG, MA_DAI
-    XLSX.utils.book_append_sheet(wb, ws2, "2_CAN_XU_LY_THIEU_LOI");
-
-    // SHEET 3: CHI TIẾT TOÀN BỘ BÁO CÁO
-    const d3 = taoDongChiTiet(ketQuaChiTiet);
-    const ws3 = XLSX.utils.aoa_to_sheet([hChiTiet, ...d3]);
-    ws3["!cols"] = colWidthsCT;
-    epCotDangTextSheetJS(ws3, [1, 3, 7, 8, 17], d3.length);
-    XLSX.utils.book_append_sheet(wb, ws3, "3_TOAN_BO_BAO_CAO");
-
-    // SHEET 4: FILE NỘP THỪA NGOÀI DANH SÁCH BÁO CÁO
-    const h4 = ["STT", "ĐỘI (THƯ MỤC)", "NHÓM (THƯ MỤC)", "NGƯỜI CÀI (THƯ MỤC)", "THƯ MỤC GỐC", "SERIAL RUỘT", "MÃ DÀI TÊN FILE", "NGÀY TÊN FILE", "GIAI ĐOẠN", "KẾT QUẢ TT60", "CẢNH BÁO QC", "TÊN FILE"];
-    const d4 = dsNopThua.map((r, i) => [
-        i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.THU_MUC_GOC,
-        String(r.SERIAL_RUOT), String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE,
-        r.GIAI_DOAN, r.KET_QUA_TT60, r.CHI_TIET_LOI_QC, r.TEN_FILE
-    ]);
-    const ws4 = XLSX.utils.aoa_to_sheet([h4, ...d4]);
-    ws4["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 14 }, { wch: 24 }, { wch: 36 }, { wch: 16 }, { wch: 20 }, { wch: 14 }, { wch: 12 }, { wch: 26 }, { wch: 36 }, { wch: 36 }];
-    epCotDangTextSheetJS(ws4, [2, 5, 6], d4.length); // Ép Text: NHOM, SERIAL_RUOT, MA_DAI
-    XLSX.utils.book_append_sheet(wb, ws4, "4_NOP_THUA_NGOAI_BC");
-
-    const now = new Date();
-    const stamp = `${String(now.getDate()).padStart(2, "0")}${String(now.getMonth() + 1).padStart(2, "0")}${now.getFullYear()}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
-    XLSX.writeFile(wb, `Bao_Cao_DOI_SOAT_Tien_Do_TT60_${stamp}.xlsx`);
+    XLSX.writeFile(wb, fileName);
 }
-
 </script>
 </body>
 </html>
