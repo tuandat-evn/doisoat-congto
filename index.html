@@ -404,10 +404,14 @@
 
             <!-- CHẾ ĐỘ 1: 1 Ô KÉO THẢ CHUNG TỰ ĐỘNG (MẶC ĐỊNH) -->
             <div id="singleUploadGrid" class="upload-grid-single">
-                <div class="drop-zone">
+                <div class="drop-zone" id="dropZoneAll">
                     <input type="file" id="pdfInputAll" multiple accept=".pdf,.xls,.xlsx" />
-                    <div class="drop-title">📥 Kéo thả toàn bộ file PDF / Excel DTS27 (.xls, .xlsx) vào đây</div>
-                    <div class="drop-sub" id="pdfStatusText">Tự động gom theo Serial, nhận diện SL LP & tên file (truoc/sau, đuôi L1)</div>
+                    <input type="file" id="folderInputAll" webkitdirectory directory multiple style="display:none;" />
+                    <div class="drop-title">📥 Kéo thả File hoặc nguyên THƯ MỤC (PDF / Excel DTS27) vào đây</div>
+                    <div class="drop-sub" id="pdfStatusText">Hỗ trợ kéo thả cả cây thư mục (1_TRUOC / 2_SAU / Tên người cài) — Tự giữ nguyên tên file gốc</div>
+                    <button type="button" onclick="event.stopPropagation(); document.getElementById('folderInputAll').click();" style="position:relative; z-index:10; margin-top:8px; background:#0f766e; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+                        📁 Hoặc bấm chọn nguyên Thư mục
+                    </button>
                 </div>
                 <div class="drop-zone excel-zone">
                     <input type="file" id="excelInput" accept=".xlsx,.xls" />
@@ -418,15 +422,23 @@
 
             <!-- CHẾ ĐỘ 2: TÁCH RIÊNG 2 Ô TRƯỚC VÀ SAU CÀI ĐẶT -->
             <div id="dualUploadGrid" class="upload-grid-dual">
-                <div class="drop-zone truoc-zone">
+                <div class="drop-zone truoc-zone" id="dropZoneTruoc">
                     <input type="file" id="pdfInputTruoc" multiple accept=".pdf,.xls,.xlsx" />
-                    <div class="drop-title">📥 Ô 1: Kéo thả File TRƯỚC CÀI ĐẶT (PDF / Excel DTS27 - TT16)</div>
-                    <div class="drop-sub" id="pdfTruocStatusText">Khóa cứng giai đoạn TRƯỚC (So sánh với TT16)</div>
+                    <input type="file" id="folderInputTruoc" webkitdirectory directory multiple style="display:none;" />
+                    <div class="drop-title">📥 Ô 1: Kéo thả File / Thư mục TRƯỚC CÀI ĐẶT (TT16)</div>
+                    <div class="drop-sub" id="pdfTruocStatusText">Khóa cứng giai đoạn TRƯỚC — Kéo thẳng thư mục 1_TRUOC hoặc thư mục từng người</div>
+                    <button type="button" onclick="event.stopPropagation(); document.getElementById('folderInputTruoc').click();" style="position:relative; z-index:10; margin-top:8px; background:#0369a1; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+                        📁 Chọn Thư mục TRƯỚC
+                    </button>
                 </div>
-                <div class="drop-zone sau-zone">
+                <div class="drop-zone sau-zone" id="dropZoneSau">
                     <input type="file" id="pdfInputSau" multiple accept=".pdf,.xls,.xlsx" />
-                    <div class="drop-title">📥 Ô 2: Kéo thả File SAU CÀI ĐẶT (PDF / Excel DTS27 - TT60)</div>
-                    <div class="drop-sub" id="pdfSauStatusText">Khóa cứng giai đoạn SAU (So sánh với TT60)</div>
+                    <input type="file" id="folderInputSau" webkitdirectory directory multiple style="display:none;" />
+                    <div class="drop-title">📥 Ô 2: Kéo thả File / Thư mục SAU CÀI ĐẶT (TT60)</div>
+                    <div class="drop-sub" id="pdfSauStatusText">Khóa cứng giai đoạn SAU — Kéo thẳng thư mục 2_SAU hoặc thư mục từng người</div>
+                    <button type="button" onclick="event.stopPropagation(); document.getElementById('folderInputSau').click();" style="position:relative; z-index:10; margin-top:8px; background:#15803d; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+                        📁 Chọn Thư mục SAU
+                    </button>
                 </div>
                 <div class="drop-zone excel-zone">
                     <input type="file" id="excelInputDual" accept=".xlsx,.xls" />
@@ -500,6 +512,24 @@
                         📂 Nạp Master CMIS (.xlsx)
                     </button>
                     <button type="button" id="btnClearMasterCmis" onclick="clearMasterCmis()" style="display:none; background:#ffffff; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;">
+                        ✖ Xóa
+                    </button>
+                </div>
+            </div>
+            <!-- THANH ĐỐI SOÁT EXCEL BÁO CÁO TIẾN ĐỘ (ĐỘC LẬP VỚI MASTER CMIS) -->
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 12px; margin:10px 0;">
+                <div style="font-size:13px; color:#14532d; line-height:1.5;">
+                    <span id="tienDoStatus">📌 <b>Đối soát Tiến độ (Thiếu file / Lỗi theo Người cài):</b> Chưa nạp file Excel tiến độ <i>(Tùy chọn)</i></span>
+                </div>
+                <div style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px;">
+                    <input type="file" id="tienDoInput" accept=".xlsx,.xls" style="display:none;" onchange="handleTienDoUpload(event)">
+                    <button type="button" onclick="document.getElementById('tienDoInput').click()" style="background:#16a34a; color:#ffffff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+                        📂 Nạp Excel Tiến Độ (.xlsx)
+                    </button>
+                    <button type="button" id="btnXuatDoiSoatTienDo" onclick="xuatExcelDoiSoatTienDo()" style="display:none; background:linear-gradient(135deg,#0f766e,#0d9488); color:#ffffff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+                        🔍 Xuất Excel Đối Soát (Thiếu / Lỗi)
+                    </button>
+                    <button type="button" id="btnClearTienDo" onclick="clearTienDo()" style="display:none; background:#ffffff; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;">
                         ✖ Xóa
                     </button>
                 </div>
@@ -1487,25 +1517,305 @@ function detectStageHintFromFilename(fileName) {
 // =========================================================================
 // SỰ KIỆN TẢI FILE & ĐIỀU PHỐI CHÍNH
 // =========================================================================
-document.getElementById('pdfInputAll').addEventListener('change', async (e) => {
-    cachedAllFiles = Array.from(e.target.files);
-    if (cachedAllFiles.length > 0) {
-        document.getElementById('pdfStatusText').innerHTML = `✅ Đã nạp <b>${cachedAllFiles.length} file PDF</b>`;
-        await runFullProcess();
+// =========================================================================
+// BỘ QUÉT ĐỆ QUY CÂY THƯ MỤC & BÓC THÔNG TIN ĐỘI / NHÓM / NGƯỜI CÀI / MÃ DÀI
+// =========================================================================
+window.__MAP_META_FILE__ = new Map();
+
+function boDauTiengViet(str) {
+    return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d").replace(/Đ/g, "D");
+}
+
+function laFileHopLeCongTo(file) {
+    if (!file || !file.name) return false;
+    const name = file.name.trim();
+    if (name.startsWith("~$") || name.startsWith(".")) return false;
+    return /\.(pdf|xls|xlsx)$/i.test(name);
+}
+
+function tachThongTinThuMucVaTenFile(file) {
+    const fileName = String(file?.name || "");
+    const relPath = String(file?._relPath || file?.webkitRelativePath || "").replace(/\\/g, "/");
+    const dirs = relPath ? relPath.split("/").filter(Boolean) : [];
+    if (dirs.length > 0) dirs.pop(); // Bỏ tên file ở cuối, chỉ giữ đường dẫn thư mục
+
+    let giaiDoanThuMuc = null;
+    const thuMucNguoiCaiList = [];
+
+    const laThuMucTruoc = (s) => {
+        const k = boDauTiengViet(s).trim().toUpperCase();
+        return /^(?:\d+[\s._-]*)?(?:TRUOC|BEFORE|TT16)(?:[\s._-].*)?$/.test(k);
+    };
+    const laThuMucSau = (s) => {
+        const k = boDauTiengViet(s).trim().toUpperCase();
+        return /^(?:\d+[\s._-]*)?(?:SAU|AFTER|TT60)(?:[\s._-].*)?$/.test(k);
+    };
+    const laThuMucGocChungHoacNgay = (s) => {
+        const k = boDauTiengViet(s).trim().toUpperCase();
+        if (/^(HO[\s._-]*SO|TONG[\s._-]*HOP|DATA|FILES?|BACKUP|ROOT|NEW[\s._-]*FOLDER|TT60|TT16|CHUNG)$/.test(k)) return true;
+        if (/^(HO[\s._-]*SO[\s._-]*TT\d+)$/.test(k)) return true;
+        if (/^(?:NGAY[\s._-]*)?\d{1,2}[-._\/]\d{1,2}[-._\/]\d{2,4}$/.test(k)) return true;
+        if (/^(?:NGAY[\s._-]*)?20\d{6}$/.test(k)) return true;
+        return false;
+    };
+
+    for (const seg of dirs) {
+        if (laThuMucTruoc(seg)) {
+            giaiDoanThuMuc = "TRƯỚC";
+            continue;
+        }
+        if (laThuMucSau(seg)) {
+            giaiDoanThuMuc = "SAU";
+            continue;
+        }
+        if (laThuMucGocChungHoacNgay(seg)) continue;
+        thuMucNguoiCaiList.push(seg.trim());
     }
-});
 
-document.getElementById('pdfInputTruoc').addEventListener('change', async (e) => {
-    cachedTruocFiles = Array.from(e.target.files);
-    document.getElementById('pdfTruocStatusText').innerHTML = `✅ Đã nạp <b>${cachedTruocFiles.length} file TRƯỚC</b>`;
-    await runFullProcess();
-});
+    // Ghép tầng thông tin người cài (hỗ trợ cả 1 tầng lẫn 2 tầng Đội -> Nhóm - Tên)
+    let nhanNguoi = "";
+    if (thuMucNguoiCaiList.length === 1) {
+        nhanNguoi = thuMucNguoiCaiList[0];
+    } else if (thuMucNguoiCaiList.length >= 2) {
+        nhanNguoi = thuMucNguoiCaiList.slice(-2).join(" - ");
+    }
 
-document.getElementById('pdfInputSau').addEventListener('change', async (e) => {
-    cachedSauFiles = Array.from(e.target.files);
-    document.getElementById('pdfSauStatusText').innerHTML = `✅ Đã nạp <b>${cachedSauFiles.length} file SAU</b>`;
+    let doi = "", nhom = "", nguoi_cai = "";
+    if (nhanNguoi) {
+        const parts = nhanNguoi.split(/\s*[-–—|]\s*/).map(s => s.trim()).filter(Boolean);
+        const conLai = [];
+        for (const p of parts) {
+            const pNo = boDauTiengViet(p).toUpperCase();
+            if (!doi && /^(DOI|TO|PC|DL|CONG\s*TY|DIEN\s*LUC|DON\s*VI|TANG\s*CUONG|PHONG|TRAM)\b/.test(pNo)) {
+                doi = p;
+            } else if (!nhom && /^(NHOM|GROUP|GR)\b/.test(pNo)) {
+                nhom = p;
+            } else {
+                conLai.push(p);
+            }
+        }
+        if (!doi && !nhom && conLai.length === 3 && /^\d{1,3}$/.test(conLai[1])) {
+            doi = conLai[0];
+            nhom = "Nhóm " + conLai[1];
+            nguoi_cai = conLai[2];
+        } else if (!doi && !nhom && conLai.length === 2) {
+            if (/^\d{1,3}$/.test(conLai[0])) {
+                nhom = "Nhóm " + conLai[0];
+                nguoi_cai = conLai[1];
+            } else {
+                doi = conLai[0];
+                nguoi_cai = conLai[1];
+            }
+        } else {
+            nguoi_cai = conLai.join(" - ");
+        }
+    }
+
+    // Bóc NGÀY TÊN FILE (dd/mm/yyyy) & MÃ DÀI (Text giữ nguyên số 0 đầu) từ tên file gốc
+    const baseName = fileName.replace(/\.[^.]+$/, "");
+    let ngay_ten_file = "";
+    let matchedDateRaw = "";
+
+    const hopLeNgay = (d, m, y) => {
+        const dd = parseInt(d, 10), mm = parseInt(m, 10), yy = parseInt(y, 10);
+        return dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 2000 && yy <= 2099;
+    };
+
+    let mDate = baseName.match(/(?:^|[^0-9])(\d{2})[-._\/](\d{2})[-._\/](20\d{2})(?:$|[^0-9])/);
+    if (mDate && hopLeNgay(mDate[1], mDate[2], mDate[3])) {
+        ngay_ten_file = `${mDate[1]}/${mDate[2]}/${mDate[3]}`;
+        matchedDateRaw = `${mDate[1]}${mDate[2]}${mDate[3]}`;
+    }
+    if (!ngay_ten_file) {
+        mDate = baseName.match(/(?:^|[^0-9])(20\d{2})[-._\/](\d{2})[-._\/](\d{2})(?:$|[^0-9])/);
+        if (mDate && hopLeNgay(mDate[3], mDate[2], mDate[1])) {
+            ngay_ten_file = `${mDate[3]}/${mDate[2]}/${mDate[1]}`;
+            matchedDateRaw = `${mDate[1]}${mDate[2]}${mDate[3]}`;
+        }
+    }
+    if (!ngay_ten_file) {
+        mDate = baseName.match(/(?:^|[^0-9])(\d{2})(\d{2})(20\d{2})(?:$|[^0-9])/);
+        if (mDate && hopLeNgay(mDate[1], mDate[2], mDate[3])) {
+            ngay_ten_file = `${mDate[1]}/${mDate[2]}/${mDate[3]}`;
+            matchedDateRaw = mDate[1] + mDate[2] + mDate[3];
+        }
+    }
+    if (!ngay_ten_file) {
+        mDate = baseName.match(/(?:^|[^0-9])(20\d{2})(\d{2})(\d{2})(?:$|[^0-9])/);
+        if (mDate && hopLeNgay(mDate[3], mDate[2], mDate[1])) {
+            ngay_ten_file = `${mDate[3]}/${mDate[2]}/${mDate[1]}`;
+            matchedDateRaw = mDate[1] + mDate[2] + mDate[3];
+        }
+    }
+
+    // Bóc chuỗi số dài nhất >= 8 chữ số (trừ chuỗi ngày vừa bắt) làm MÃ DÀI (ép dạng Text)
+    const numTokens = baseName.match(/\d{8,}/g) || [];
+    let ma_dai = "";
+    for (const tok of numTokens) {
+        if (matchedDateRaw && tok === matchedDateRaw) continue;
+        if (tok.length > ma_dai.length) ma_dai = tok;
+    }
+
+    return {
+        thu_muc_goc: dirs.join(" / "),
+        doi,
+        nhom,
+        nguoi_cai,
+        giai_doan_thu_muc: giaiDoanThuMuc,
+        ma_dai: String(ma_dai || ""),
+        ngay_ten_file
+    };
+}
+
+function ganMetaThuMucVaoBanGhi(rec, file) {
+    if (!rec) return;
+    const meta = tachThongTinThuMucVaTenFile(file);
+    rec.thu_muc_goc = meta.thu_muc_goc;
+    rec.doi_thu_muc = meta.doi;
+    rec.nhom_thu_muc = meta.nhom;
+    rec.nguoi_cai_thu_muc = meta.nguoi_cai;
+    rec.ma_dai_ten_file = meta.ma_dai;
+    rec.ngay_ten_file = meta.ngay_ten_file;
+    if (file && file.name) {
+        if (!window.__MAP_META_FILE__.has(file.name)) window.__MAP_META_FILE__.set(file.name, []);
+        window.__MAP_META_FILE__.get(file.name).push(meta);
+    }
+}
+
+// Đọc đệ quy mọi thư mục con khi kéo thả (vòng lặp readEntries đầy đủ không bị giới hạn 100 file của Chrome)
+async function docEntryDeQuy(entry, prefixPath = "") {
+    if (!entry) return [];
+    if (entry.isFile) {
+        return await new Promise((resolve) => {
+            entry.file((f) => {
+                if (laFileHopLeCongTo(f)) {
+                    f._relPath = prefixPath ? `${prefixPath}/${f.name}` : f.name;
+                    resolve([f]);
+                } else {
+                    resolve([]);
+                }
+            }, () => resolve([]));
+        });
+    }
+    if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const allEntries = [];
+        while (true) {
+            const batch = await new Promise((resolve) => reader.readEntries(resolve, () => resolve([])));
+            if (!batch || batch.length === 0) break;
+            allEntries.push(...batch);
+        }
+        const nextPrefix = prefixPath ? `${prefixPath}/${entry.name}` : entry.name;
+        const files = [];
+        for (const child of allEntries) {
+            const subFiles = await docEntryDeQuy(child, nextPrefix);
+            files.push(...subFiles);
+        }
+        return files;
+    }
+    return [];
+}
+
+async function layFilesTuDropEvent(e) {
+    const items = e.dataTransfer?.items;
+    if (items && items.length > 0 && typeof items[0].webkitGetAsEntry === "function") {
+        const entries = [];
+        for (let i = 0; i < items.length; i++) {
+            const ent = items[i].webkitGetAsEntry();
+            if (ent) entries.push(ent);
+        }
+        const out = [];
+        for (const ent of entries) {
+            const sub = await docEntryDeQuy(ent, "");
+            out.push(...sub);
+        }
+        return out;
+    }
+    return Array.from(e.dataTransfer?.files || []).filter(laFileHopLeCongTo);
+}
+
+// Nếu kéo nhầm cả cây thư mục có cả 1_TRUOC và 2_SAU vào riêng Ô 1 hoặc Ô 2 -> tự động lọc đúng giai đoạn
+function locFileTheoOChuyenBiet(files, giaiDoanO) {
+    if (!giaiDoanO) return files;
+    const metas = files.map(f => ({ f, gd: tachThongTinThuMucVaTenFile(f).giai_doan_thu_muc }));
+    const coTruoc = metas.some(x => x.gd === "TRƯỚC");
+    const coSau = metas.some(x => x.gd === "SAU");
+    if (coTruoc && coSau) {
+        return metas.filter(x => x.gd === giaiDoanO).map(x => x.f);
+    }
+    return files;
+}
+
+function demSoThuMucNguoiCai(files) {
+    const s = new Set();
+    files.forEach(f => {
+        const m = tachThongTinThuMucVaTenFile(f);
+        if (m.thu_muc_goc) s.add(m.thu_muc_goc);
+    });
+    return s.size;
+}
+
+async function napFilesVaoO(filesRaw, loaiO) {
+    let files = Array.from(filesRaw || []).filter(laFileHopLeCongTo);
+    if (files.length === 0) {
+        alert("⚠️ Không tìm thấy file PDF hoặc Excel công tơ (.xls/.xlsx) nào trong vùng vừa chọn!");
+        return;
+    }
+    if (loaiO === "TRUOC") files = locFileTheoOChuyenBiet(files, "TRƯỚC");
+    if (loaiO === "SAU") files = locFileTheoOChuyenBiet(files, "SAU");
+
+    const soThuMuc = demSoThuMucNguoiCai(files);
+    const nhanThuMuc = soThuMuc > 0 ? ` (từ <b>${soThuMuc}</b> thư mục)` : "";
+
+    if (loaiO === "ALL") {
+        cachedAllFiles = files;
+        document.getElementById('pdfStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file</b>${nhanThuMuc}`;
+    } else if (loaiO === "TRUOC") {
+        cachedTruocFiles = files;
+        document.getElementById('pdfTruocStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file TRƯỚC</b>${nhanThuMuc}`;
+    } else if (loaiO === "SAU") {
+        cachedSauFiles = files;
+        document.getElementById('pdfSauStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file SAU</b>${nhanThuMuc}`;
+    }
     await runFullProcess();
-});
+}
+
+function ganSuKienKeoThaThuMuc(zoneId, loaiO) {
+    const zone = document.getElementById(zoneId);
+    if (!zone) return;
+    zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.style.outline = "2px dashed #0284c7";
+    }, true);
+    zone.addEventListener('dragleave', () => {
+        zone.style.outline = "";
+    }, true);
+    zone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.style.outline = "";
+        const files = await layFilesTuDropEvent(e);
+        await napFilesVaoO(files, loaiO);
+    }, true);
+}
+
+// Gắn sự kiện cho cả chọn file lẻ, chọn nguyên thư mục & kéo thả cây thư mục
+document.getElementById('pdfInputAll').addEventListener('change', async (e) => { await napFilesVaoO(e.target.files, "ALL"); });
+document.getElementById('folderInputAll').addEventListener('change', async (e) => { await napFilesVaoO(e.target.files, "ALL"); e.target.value = ""; });
+
+document.getElementById('pdfInputTruoc').addEventListener('change', async (e) => { await napFilesVaoO(e.target.files, "TRUOC"); });
+document.getElementById('folderInputTruoc').addEventListener('change', async (e) => { await napFilesVaoO(e.target.files, "TRUOC"); e.target.value = ""; });
+
+document.getElementById('pdfInputSau').addEventListener('change', async (e) => { await napFilesVaoO(e.target.files, "SAU"); });
+document.getElementById('folderInputSau').addEventListener('change', async (e) => { await napFilesVaoO(e.target.files, "SAU"); e.target.value = ""; });
+
+ganSuKienKeoThaThuMuc('dropZoneAll', "ALL");
+ganSuKienKeoThaThuMuc('dropZoneTruoc', "TRUOC");
+ganSuKienKeoThaThuMuc('dropZoneSau', "SAU");
 
 document.getElementById('loaiCongTo').addEventListener('change', async () => {
     await runFullProcess();
@@ -1869,13 +2179,16 @@ function renderBanGhiTablePage() {
 
 async function runFullProcess() {
     let activeList = [];
+    window.__MAP_META_FILE__ = new Map();
     if (isDualUploadMode) {
         cachedTruocFiles.forEach(f => activeList.push({ file: f, forced: "TRƯỚC" }));
         cachedSauFiles.forEach(f => activeList.push({ file: f, forced: "SAU" }));
     } else {
-        cachedAllFiles.forEach(f => activeList.push({ file: f, forced: null }));
+        cachedAllFiles.forEach(f => {
+            const meta = tachThongTinThuMucVaTenFile(f);
+            activeList.push({ file: f, forced: meta.giai_doan_thu_muc || null });
+        });
     }
-
     if (activeList.length === 0) return;
 
     // 1. Bắt buộc chọn Mã đơn vị (HN01 - HN12)
@@ -1909,7 +2222,7 @@ async function runFullProcess() {
     banner.className = 'status-banner status-wait';
 
     const mode = document.getElementById('loaiCongTo').value;
-    const parseSig = mode + "|" + activeList.map(x => (x.forced || "") + ":" + x.file.name + "_" + x.file.size + "_" + (x.file.lastModified || 0)).join("|");
+    const parseSig = mode + "|" + activeList.map(x => (x.forced || "") + ":" + (x.file._relPath || x.file.webkitRelativePath || x.file.name) + "_" + x.file.size + "_" + (x.file.lastModified || 0)).join("|");
 
     let danhSachTho = [];
 
@@ -1930,7 +2243,9 @@ async function runFullProcess() {
 
             const batchResults = await Promise.all(batch.map(async (item) => {
                 try {
-                    return await parseSinglePdfFile(item.file, mode, item.forced);
+                    const rec = await parseSinglePdfFile(item.file, mode, item.forced);
+                    if (rec) ganMetaThuMucVaoBanGhi(rec, item.file);
+                    return rec;
                 } catch (err) {
                     console.error("Lỗi đọc file:", item.file.name, err);
                     return null;
@@ -2130,6 +2445,7 @@ async function runFullProcess() {
 
     // CHẠY HỆ THỐNG CẢNH BÁO RADAR QC
     chayRadarQC();
+    if (typeof capNhatThongKeTienDo === 'function') capNhatThongKeTienDo();
 }
 
 function chayRadarQC() {
@@ -3136,6 +3452,383 @@ async function xuatPdfTuExcelDts27() {
     const el = document.getElementById(id);
     if (el) el.addEventListener('change', () => setTimeout(capNhatNutXuatPdfExcel, 150));
 });
+// =========================================================================
+// MODULE ĐỐI SOÁT EXCEL TIẾN ĐỘ (100 BÁO CÁO VS 80 PDF) — ĐỘC LẬP MASTER CMIS
+// =========================================================================
+let dsTienDoBC = [];
+let tenFileTienDo = "";
+
+function layMetaAnToan(d) {
+    if (d && (d.thu_muc_goc || d.doi_thu_muc || d.nguoi_cai_thu_muc || d.ma_dai_ten_file)) {
+        return {
+            thu_muc_goc: d.thu_muc_goc || "",
+            doi: d.doi_thu_muc || "",
+            nhom: d.nhom_thu_muc || "",
+            nguoi_cai: d.nguoi_cai_thu_muc || "",
+            ma_dai: d.ma_dai_ten_file || "",
+            ngay_ten_file: d.ngay_ten_file || ""
+        };
+    }
+    const arr = window.__MAP_META_FILE__?.get(d?.file_name);
+    if (arr && arr.length > 0) return arr[0];
+    return tachThongTinThuMucVaTenFile({ name: d?.file_name || "" });
+}
+
+function taoCacKhoaSerial(raw) {
+    const s = String(raw || "").trim();
+    if (!s || s === "N/A") return [];
+    const sNoZero = s.replace(/^0+/, "") || "0";
+    const sPad12 = s.padStart(12, "0");
+    return Array.from(new Set([s, sNoZero, sPad12]));
+}
+
+function kiemTraLoiBanGhiDoiSoat(d) {
+    const laLuuYGelex2019 = (txt) => /GLXME-40mG|đời\s*2019|chưa\s*xuất\s*mục\s*SL\s*LP/i.test(txt);
+    const lyDo = [];
+    if (d.is_noread) lyDo.push("Lỗi PDF noRead (chưa đọc được công tơ)");
+    if (d.is_missing_tables) lyDo.push("File PDF thiếu bảng chỉ số / SL LP");
+    if (d.is_lech_serial) lyDo.push(`Lệch Serial (Tên file: ${d.serial_ten_file} ≠ Ruột: ${d.serial})`);
+    if (!d.is_hop_le && !d.is_noread) {
+        const kqClean = String(d.text_ket_qua || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+        lyDo.push(kqClean || "Không đạt biểu giá TT60");
+    }
+    if (Array.isArray(d._qcWarns) && d._qcWarns.length > 0) {
+        d._qcWarns.forEach(w => { if (!laLuuYGelex2019(w)) lyDo.push(w); });
+    } else if (d.qc_trang_thai === "CẢNH BÁO" && d.qc_chi_tiet) {
+        String(d.qc_chi_tiet).split(/\s*(?:[;|\n]|•)\s*/).map(s => s.trim()).filter(Boolean)
+            .forEach(w => { if (!laLuuYGelex2019(w)) lyDo.push(w); });
+    }
+    return Array.from(new Set(lyDo));
+}
+
+async function handleTienDoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+        const data = await file.arrayBuffer();
+        const wb = XLSX.read(data, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        // raw: false giữ nguyên số 0 đầu (SO_CTO, MA_DD, MA_KHANG) và định dạng dd/mm/yyyy
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "", raw: false });
+
+        const chuanKey = (k) => boDauTiengViet(String(k || "")).trim().toUpperCase().replace(/[\s\-]+/g, "_");
+        const lamSach = (v) => {
+            const s = String(v ?? "").trim();
+            return /^#(N\/A|VALUE!|REF!|NAME\?|NUM!|DIV\/0!)|Err:/i.test(s) ? "" : s;
+        };
+
+        dsTienDoBC = [];
+        rows.forEach((rawRow) => {
+            const map = {};
+            Object.entries(rawRow).forEach(([k, v]) => { map[chuanKey(k)] = lamSach(v); });
+            const soCto = map.SO_CTO || map.SERIAL || map.SO_CONG_TO || map.SO_CHE_TAO || "";
+            if (!soCto) return;
+            dsTienDoBC.push({
+                SO_CTO: soCto,
+                DOI: map.DOI || map.DON_VI || "",
+                NHOM: map.NHOM || "",
+                NGUOI_CAI: map.NGUOI_CAI || map.NHAN_VIEN || map.HO_TEN || "",
+                NGAY_CAI: map.NGAY_CAI || map.NGAY || "",
+                TRANG_THAI_BC: map.TRANG_THAI_BC || map.TRANG_THAI || "",
+                MA_DD: map.MA_DD || map.MA_DIEM_DO || "",
+                MA_KHANG: map.MA_KHANG || map.MA_KH || "",
+                TEN_KHANG: map.TEN_KHANG || map.TEN_KH || "",
+                TEN_TRAM: map.TEN_TRAM || map.TRAM || "",
+                GHI_CHU: map.GHI_CHU || ""
+            });
+        });
+
+        tenFileTienDo = file.name;
+        e.target.value = "";
+        if (dsTienDoBC.length === 0) {
+            alert("⚠️ Không đọc được cột SO_CTO / SERIAL nào trong Sheet 1 của file Excel Tiến Độ!");
+            return;
+        }
+        document.getElementById("btnXuatDoiSoatTienDo").style.display = "inline-block";
+        document.getElementById("btnClearTienDo").style.display = "inline-block";
+        capNhatThongKeTienDo();
+    } catch (err) {
+        console.error("Lỗi đọc Excel Tiến độ:", err);
+        alert("❌ Không đọc được file Excel Tiến độ: " + err.message);
+    }
+}
+
+function clearTienDo() {
+    dsTienDoBC = [];
+    tenFileTienDo = "";
+    document.getElementById("btnXuatDoiSoatTienDo").style.display = "none";
+    document.getElementById("btnClearTienDo").style.display = "none";
+    document.getElementById("tienDoStatus").innerHTML = `📌 <b>Đối soát Tiến độ (Thiếu file / Lỗi theo Người cài):</b> Chưa nạp file Excel tiến độ <i>(Tùy chọn)</i>`;
+}
+
+function tinhToanDoiSoatTienDo() {
+    const dsPdf = Array.isArray(banGhiHoanThien) ? banGhiHoanThien : [];
+    const byKey = new Map();
+    const pdfDaKhop = new Set();
+
+    const themVaoMap = (key, idx) => {
+        if (!key) return;
+        if (!byKey.has(key)) byKey.set(key, new Set());
+        byKey.get(key).add(idx);
+    };
+
+    const loCoFileSau = dsPdf.some(d => d.giai_doan === "SAU");
+
+    dsPdf.forEach((d, idx) => {
+        const meta = layMetaAnToan(d);
+        taoCacKhoaSerial(d.serial).forEach(k => themVaoMap(k, idx));
+        taoCacKhoaSerial(d.serial_ten_file).forEach(k => themVaoMap(k, idx));
+        if (meta.ma_dai) {
+            taoCacKhoaSerial(meta.ma_dai).forEach(k => themVaoMap(k, idx));
+            // Hỗ trợ khớp trường hợp mã dài trên tên file có đuôi trùng với SO_CTO (8-12 số)
+            if (meta.ma_dai.length > 8) {
+                [8, 9, 10, 11, 12].forEach(len => {
+                    if (meta.ma_dai.length >= len) {
+                        taoCacKhoaSerial(meta.ma_dai.slice(-len)).forEach(k => themVaoMap(k, idx));
+                    }
+                });
+            }
+        }
+    });
+
+    const ketQuaChiTiet = [];
+    const thongKeNguoi = new Map();
+
+    const layThongKe = (doi, nhom, nguoi) => {
+        const key = `${boDauTiengViet(doi).toUpperCase()}|${boDauTiengViet(nhom).toUpperCase()}|${boDauTiengViet(nguoi).toUpperCase()}`;
+        if (!thongKeNguoi.has(key)) {
+            thongKeNguoi.set(key, {
+                DOI: doi || "(Chưa rõ Đội)",
+                NHOM: nhom || "",
+                NGUOI_CAI: nguoi || "(Chưa rõ tên)",
+                TONG_DA_CAI: 0,
+                DAT_CHUAN: 0,
+                CO_FILE_NHUNG_LOI: 0,
+                THIEU_FILE: 0,
+                CHUA_CAI_BC: 0,
+                NOP_THUA: 0
+            });
+        }
+        return thongKeNguoi.get(key);
+    };
+
+    dsTienDoBC.forEach((row) => {
+        const stBC = boDauTiengViet(row.TRANG_THAI_BC).toLowerCase();
+        const laChuaCaiBC = /(chua|khong|huy|hoan)/.test(stBC);
+
+        const matchedIdxs = new Set();
+        taoCacKhoaSerial(row.SO_CTO).forEach(k => {
+            const set = byKey.get(k);
+            if (set) set.forEach(i => matchedIdxs.add(i));
+        });
+
+        const matchedFiles = Array.from(matchedIdxs).map(i => {
+            pdfDaKhop.add(i);
+            return dsPdf[i];
+        });
+
+        const filesTruoc = matchedFiles.filter(d => d.giai_doan === "TRƯỚC");
+        const filesSau = matchedFiles.filter(d => d.giai_doan === "SAU");
+        const filesKhac = matchedFiles.filter(d => d.giai_doan !== "TRƯỚC" && d.giai_doan !== "SAU");
+        const filesChinh = filesSau.length > 0 ? filesSau : (filesKhac.length > 0 ? filesKhac : filesTruoc);
+
+        const tatCaLoi = [];
+        filesChinh.forEach(d => {
+            kiemTraLoiBanGhiDoiSoat(d).forEach(l => tatCaLoi.push(l));
+        });
+
+        // Kiểm tra trùng chéo giữa nhiều thư mục khác nhau cho cùng 1 công tơ
+        const tapThuMuc = Array.from(new Set(matchedFiles.map(d => layMetaAnToan(d).thu_muc_goc).filter(Boolean)));
+        if (tapThuMuc.length > 1) {
+            tatCaLoi.push(`Nộp trùng chéo ở ${tapThuMuc.length} thư mục: ${tapThuMuc.join(" | ")}`);
+        }
+
+        // Kiểm tra nộp khác người cài trên báo cáo
+        const tapNguoiNop = Array.from(new Set(matchedFiles.map(d => layMetaAnToan(d).nguoi_cai).filter(Boolean)));
+        let ghiChuCheo = "";
+        if (row.NGUOI_CAI && tapNguoiNop.length > 0) {
+            const tenBC = boDauTiengViet(row.NGUOI_CAI).toLowerCase().trim();
+            const khopTen = tapNguoiNop.some(t => boDauTiengViet(t).toLowerCase().includes(tenBC) || tenBC.includes(boDauTiengViet(t).toLowerCase()));
+            if (!khopTen) ghiChuCheo = `Thư mục nộp ghi: ${tapNguoiNop.join(", ")}`;
+        }
+
+        let trangThai = "";
+        const tk = layThongKe(row.DOI, row.NHOM, row.NGUOI_CAI);
+
+        if (laChuaCaiBC && matchedFiles.length === 0) {
+            trangThai = "⏸️ CHƯA CÀI (THEO BC)";
+            tk.CHUA_CAI_BC++;
+        } else {
+            tk.TONG_DA_CAI++;
+            if (matchedFiles.length === 0) {
+                trangThai = "❌ THIẾU FILE PDF";
+                tk.THIEU_FILE++;
+            } else if (loCoFileSau && filesSau.length === 0 && filesTruoc.length > 0) {
+                trangThai = "❌ THIẾU FILE SAU (MỚI CÓ FILE TRƯỚC)";
+                tk.THIEU_FILE++;
+            } else if (tatCaLoi.length > 0) {
+                trangThai = "⚠️ CÓ FILE NHƯNG LỖI / CẦN RÀ SOÁT";
+                tk.CO_FILE_NHUNG_LOI++;
+            } else {
+                trangThai = "✅ ĐỦ & ĐẠT CHUẨN";
+                tk.DAT_CHUAN++;
+            }
+        }
+
+        const fDaiDien = filesChinh[0] || matchedFiles[0] || null;
+        const metaDaiDien = fDaiDien ? layMetaAnToan(fDaiDien) : { thu_muc_goc: "", ma_dai: "", ngay_ten_file: "" };
+
+        ketQuaChiTiet.push({
+            ...row,
+            TRANG_THAI_DOI_SOAT: trangThai,
+            CO_FILE_TRUOC: filesTruoc.length > 0 ? `Có (${filesTruoc.length})` : "Chưa có",
+            CO_FILE_SAU: filesSau.length > 0 ? `Có (${filesSau.length})` : (filesKhac.length > 0 ? `Khác (${filesKhac.length})` : "Chưa có"),
+            CHI_TIET_LOI_QC: Array.from(new Set([...tatCaLoi, ghiChuCheo].filter(Boolean))).join("; "),
+            TEN_FILE_NOP: matchedFiles.map(d => d.file_name).join(" | "),
+            THU_MUC_NOP: tapThuMuc.join(" | "),
+            MA_DAI_TEN_FILE: metaDaiDien.ma_dai || "",
+            NGAY_TEN_FILE: metaDaiDien.ngay_ten_file || ""
+        });
+    });
+
+    // Gom các file PDF nộp thừa ngoài danh sách Báo cáo
+    const dsNopThua = [];
+    dsPdf.forEach((d, idx) => {
+        if (pdfDaKhop.has(idx)) return;
+        const meta = layMetaAnToan(d);
+        const tk = layThongKe(meta.doi, meta.nhom, meta.nguoi_cai);
+        tk.NOP_THUA++;
+        dsNopThua.push({
+            DOI: meta.doi,
+            NHOM: meta.nhom,
+            NGUOI_CAI: meta.nguoi_cai,
+            THU_MUC_GOC: meta.thu_muc_goc,
+            SERIAL_RUOT: String(d.serial || "N/A"),
+            MA_DAI_TEN_FILE: meta.ma_dai,
+            NGAY_TEN_FILE: meta.ngay_ten_file,
+            GIAI_DOAN: d.giai_doan || "",
+            KET_QUA_TT60: String(d.text_ket_qua || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(),
+            CHI_TIET_LOI_QC: kiemTraLoiBanGhiDoiSoat(d).join("; "),
+            TEN_FILE: d.file_name || ""
+        });
+    });
+
+    return {
+        ketQuaChiTiet,
+        dsCanXuLy: ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("❌") || x.TRANG_THAI_DOI_SOAT.startsWith("⚠️")),
+        dsTongHopNguoi: Array.from(thongKeNguoi.values()),
+        dsNopThua
+    };
+}
+
+function capNhatThongKeTienDo() {
+    const el = document.getElementById("tienDoStatus");
+    if (!el || dsTienDoBC.length === 0) return;
+    const dsPdf = Array.isArray(banGhiHoanThien) ? banGhiHoanThien : [];
+    if (dsPdf.length === 0) {
+        el.innerHTML = `✅ <b>Tiến độ (${tenFileTienDo}):</b> Đã nạp <b>${dsTienDoBC.length}</b> công tơ — <i>Hãy kéo thả thư mục PDF vào ô trên để đối soát ngay!</i>`;
+        return;
+    }
+    const { ketQuaChiTiet, dsNopThua } = tinhToanDoiSoatTienDo();
+    const dat = ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("✅")).length;
+    const loi = ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("⚠️")).length;
+    const thieu = ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("❌")).length;
+    el.innerHTML = `✅ <b>Đối soát (${tenFileTienDo} — ${dsTienDoBC.length} dòng):</b> `
+        + `<span style="color:#15803d;font-weight:700;">Đạt: ${dat}</span> | `
+        + `<span style="color:#b45309;font-weight:700;">Có file nhưng Lỗi: ${loi}</span> | `
+        + `<span style="color:#dc2626;font-weight:700;">Thiếu file: ${thieu}</span> | `
+        + `<span style="color:#0369a1;font-weight:700;">Nộp thừa ngoài BC: ${dsNopThua.length}</span>`;
+}
+
+function epCotDangTextSheetJS(ws, textColIndexes, rowCount) {
+    for (let r = 1; r <= rowCount; r++) {
+        textColIndexes.forEach((c) => {
+            const ref = XLSX.utils.encode_cell({ r, c });
+            if (ws[ref]) {
+                ws[ref].t = "s";
+                ws[ref].z = "@";
+                ws[ref].v = String(ws[ref].v ?? "");
+            }
+        });
+    }
+}
+
+function xuatExcelDoiSoatTienDo() {
+    if (dsTienDoBC.length === 0) {
+        alert("⚠️ Vui lòng nạp file Excel Báo cáo Tiến độ trước!");
+        return;
+    }
+    if (!Array.isArray(banGhiHoanThien) || banGhiHoanThien.length === 0) {
+        alert("⚠️ Chưa có file PDF nào được nạp để đối soát!");
+        return;
+    }
+
+    const { ketQuaChiTiet, dsCanXuLy, dsTongHopNguoi, dsNopThua } = tinhToanDoiSoatTienDo();
+    const wb = XLSX.utils.book_new();
+
+    // SHEET 1: TỔNG HỢP THEO NGƯỜI CÀI
+    const h1 = ["STT", "ĐỘI", "NHÓM", "NGƯỜI CÀI", "TỔNG BÁO CÁO ĐÃ CÀI", "ĐỦ & ĐẠT CHUẨN", "CÓ FILE NHƯNG LỖI / QC", "THIẾU FILE PDF", "TỶ LỆ ĐẠT (%)", "CHƯA CÀI (THEO BC)", "FILE NỘP THỪA NGOÀI BC"];
+    const d1 = dsTongHopNguoi.map((r, i) => [
+        i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.TONG_DA_CAI, r.DAT_CHUAN, r.CO_FILE_NHUNG_LOI, r.THIEU_FILE,
+        r.TONG_DA_CAI > 0 ? Number(((r.DAT_CHUAN / r.TONG_DA_CAI) * 100).toFixed(1)) : 0,
+        r.CHUA_CAI_BC, r.NOP_THUA
+    ]);
+    const ws1 = XLSX.utils.aoa_to_sheet([h1, ...d1]);
+    ws1["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 12 }, { wch: 24 }, { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 15 }, { wch: 14 }, { wch: 16 }, { wch: 20 }];
+    epCotDangTextSheetJS(ws1, [2], d1.length);
+    XLSX.utils.book_append_sheet(wb, ws1, "1_TONG_HOP_NGUOI_CAI");
+
+    // Hàm tạo sheet chi tiết (dùng chung cho Sheet 2 Cần Xử Lý và Sheet 3 Toàn Bộ)
+    const hChiTiet = [
+        "STT", "SO_CTO", "DOI", "NHOM", "NGUOI_CAI", "NGAY_CAI", "TRANG_THAI_BC",
+        "MA_DD", "MA_KHANG", "TEN_KHANG", "TEN_TRAM", "GHI_CHU",
+        "TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC",
+        "THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "TEN_FILE_NOP"
+    ];
+    const taoDongChiTiet = (arr) => arr.map((r, i) => [
+        i + 1, String(r.SO_CTO), r.DOI, String(r.NHOM), r.NGUOI_CAI, r.NGAY_CAI, r.TRANG_THAI_BC,
+        String(r.MA_DD), String(r.MA_KHANG), r.TEN_KHANG, r.TEN_TRAM, r.GHI_CHU,
+        r.TRANG_THAI_DOI_SOAT, r.CO_FILE_TRUOC, r.CO_FILE_SAU, r.CHI_TIET_LOI_QC,
+        r.THU_MUC_NOP, String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE, r.TEN_FILE_NOP
+    ]);
+    const colWidthsCT = [
+        { wch: 6 }, { wch: 16 }, { wch: 16 }, { wch: 10 }, { wch: 22 }, { wch: 13 }, { wch: 14 },
+        { wch: 20 }, { wch: 16 }, { wch: 28 }, { wch: 18 }, { wch: 18 },
+        { wch: 30 }, { wch: 12 }, { wch: 12 }, { wch: 42 },
+        { wch: 36 }, { wch: 20 }, { wch: 14 }, { wch: 36 }
+    ];
+
+    // SHEET 2: DANH SÁCH CẦN XỬ LÝ (THIẾU FILE / LỖI QC)
+    const d2 = taoDongChiTiet(dsCanXuLy);
+    const ws2 = XLSX.utils.aoa_to_sheet([hChiTiet, ...d2]);
+    ws2["!cols"] = colWidthsCT;
+    epCotDangTextSheetJS(ws2, [1, 3, 7, 8, 17], d2.length); // Ép Text: SO_CTO, NHOM, MA_DD, MA_KHANG, MA_DAI
+    XLSX.utils.book_append_sheet(wb, ws2, "2_CAN_XU_LY_THIEU_LOI");
+
+    // SHEET 3: CHI TIẾT TOÀN BỘ BÁO CÁO
+    const d3 = taoDongChiTiet(ketQuaChiTiet);
+    const ws3 = XLSX.utils.aoa_to_sheet([hChiTiet, ...d3]);
+    ws3["!cols"] = colWidthsCT;
+    epCotDangTextSheetJS(ws3, [1, 3, 7, 8, 17], d3.length);
+    XLSX.utils.book_append_sheet(wb, ws3, "3_TOAN_BO_BAO_CAO");
+
+    // SHEET 4: FILE NỘP THỪA NGOÀI DANH SÁCH BÁO CÁO
+    const h4 = ["STT", "ĐỘI (THƯ MỤC)", "NHÓM (THƯ MỤC)", "NGƯỜI CÀI (THƯ MỤC)", "THƯ MỤC GỐC", "SERIAL RUỘT", "MÃ DÀI TÊN FILE", "NGÀY TÊN FILE", "GIAI ĐOẠN", "KẾT QUẢ TT60", "CẢNH BÁO QC", "TÊN FILE"];
+    const d4 = dsNopThua.map((r, i) => [
+        i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.THU_MUC_GOC,
+        String(r.SERIAL_RUOT), String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE,
+        r.GIAI_DOAN, r.KET_QUA_TT60, r.CHI_TIET_LOI_QC, r.TEN_FILE
+    ]);
+    const ws4 = XLSX.utils.aoa_to_sheet([h4, ...d4]);
+    ws4["!cols"] = [{ wch: 6 }, { wch: 18 }, { wch: 14 }, { wch: 24 }, { wch: 36 }, { wch: 16 }, { wch: 20 }, { wch: 14 }, { wch: 12 }, { wch: 26 }, { wch: 36 }, { wch: 36 }];
+    epCotDangTextSheetJS(ws4, [2, 5, 6], d4.length); // Ép Text: NHOM, SERIAL_RUOT, MA_DAI
+    XLSX.utils.book_append_sheet(wb, ws4, "4_NOP_THUA_NGOAI_BC");
+
+    const now = new Date();
+    const stamp = `${String(now.getDate()).padStart(2, "0")}${String(now.getMonth() + 1).padStart(2, "0")}${now.getFullYear()}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+    XLSX.writeFile(wb, `Bao_Cao_DOI_SOAT_Tien_Do_TT60_${stamp}.xlsx`);
+}
+
 </script>
 </body>
 </html>
