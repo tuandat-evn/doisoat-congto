@@ -3485,19 +3485,31 @@ function taoCacKhoaSerial(raw) {
 function kiemTraLoiBanGhiDoiSoat(d) {
     const laLuuYGelex2019 = (txt) => /GLXME-40mG|đời\s*2019|chưa\s*xuất\s*mục\s*SL\s*LP/i.test(txt);
     const lyDo = [];
+
     if (d.is_noread) lyDo.push("Lỗi PDF noRead (chưa đọc được công tơ)");
     if (d.is_missing_tables) lyDo.push("File PDF thiếu bảng chỉ số / SL LP");
     if (d.is_lech_serial) lyDo.push(`Lệch Serial (Tên file: ${d.serial_ten_file} ≠ Ruột: ${d.serial})`);
-    if (!d.is_hop_le && !d.is_noread) {
+
+    if (!d.is_hop_le && !d.is_noread && !d.is_lech_serial) {
         const kqClean = String(d.text_ket_qua || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
         lyDo.push(kqClean || "Không đạt biểu giá TT60");
     }
-    if (Array.isArray(d._qcWarns) && d._qcWarns.length > 0) {
-        d._qcWarns.forEach(w => { if (!laLuuYGelex2019(w)) lyDo.push(w); });
-    } else if (d.qc_trang_thai === "CẢNH BÁO" && d.qc_chi_tiet) {
-        String(d.qc_chi_tiet).split(/\s*(?:[;|\n]|•)\s*/).map(s => s.trim()).filter(Boolean)
-            .forEach(w => { if (!laLuuYGelex2019(w)) lyDo.push(w); });
-    }
+
+    const qcList = (Array.isArray(d._qcWarns) && d._qcWarns.length > 0)
+        ? d._qcWarns
+        : (d.qc_trang_thai === "CẢNH BÁO" && d.qc_chi_tiet
+            ? String(d.qc_chi_tiet).split(/\s*(?:[;|\n]|•)\s*/).map(s => s.trim()).filter(Boolean)
+            : []);
+
+    qcList.forEach(w => {
+        if (laLuuYGelex2019(w)) return;
+        if (d.is_lech_serial && /Lệch Serial/i.test(w)) return;
+        if (d.is_noread && /noRead/i.test(w)) return;
+        if (d.is_missing_tables && /thiếu bảng/i.test(w)) return;
+        if (!d.is_hop_le && /Không đạt khung giờ biểu giá/i.test(w)) return;
+        lyDo.push(w);
+    });
+
     return Array.from(new Set(lyDo));
 }
 
@@ -3594,8 +3606,12 @@ function tinhToanDoiSoatTienDo() {
     const ketQuaChiTiet = [];
     const thongKeNguoi = new Map();
 
+    const chuanDoi = (s) => boDauTiengViet(s).toUpperCase().replace(/^(DOI|TO|DON\s*VI)\s+/i, "").trim();
+    const chuanNhom = (s) => boDauTiengViet(s).toUpperCase().replace(/^(NHOM|GROUP|GR)\s*0*/i, "").replace(/^0+/, "").trim();
+    const chuanTen = (s) => boDauTiengViet(s).toUpperCase().replace(/\s+/g, " ").trim();
+
     const layThongKe = (doi, nhom, nguoi) => {
-        const key = `${boDauTiengViet(doi).toUpperCase()}|${boDauTiengViet(nhom).toUpperCase()}|${boDauTiengViet(nguoi).toUpperCase()}`;
+        const key = `${chuanDoi(doi)}|${chuanNhom(nhom)}|${chuanTen(nguoi)}`;
         if (!thongKeNguoi.has(key)) {
             thongKeNguoi.set(key, {
                 DOI: doi || "(Chưa rõ Đội)",
