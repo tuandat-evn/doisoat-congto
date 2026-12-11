@@ -3754,7 +3754,11 @@ function tinhToanDoiSoatTienDo() {
     dsPdf.forEach((d, idx) => {
         if (pdfDaKhop.has(idx)) return;
         const meta = layMetaAnToan(d);
-        const tk = layThongKe(meta.doi, meta.nhom, meta.nguoi_cai);
+        const tenChuan = boDauTiengViet(meta.nguoi_cai || "").toLowerCase().replace(/\s+/g, " ").trim();
+        let tk = (tenChuan && tenChuan !== "(chua ro ten)")
+            ? Array.from(thongKeNguoi.values()).find(x => boDauTiengViet(x.NGUOI_CAI || "").toLowerCase().replace(/\s+/g, " ").trim() === tenChuan)
+            : null;
+        if (!tk) tk = layThongKe(meta.doi, meta.nhom, meta.nguoi_cai);
         tk.NOP_THUA++;
         dsNopThua.push({
             DOI: meta.doi,
