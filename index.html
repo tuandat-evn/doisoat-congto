@@ -529,6 +529,10 @@
                     <button type="button" id="btnXuatDoiSoatTienDo" onclick="xuatExcelDoiSoatTienDo()" style="display:none; background:linear-gradient(135deg,#0f766e,#0d9488); color:#ffffff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
                         🔍 Xuất Excel Đối Soát (Thiếu / Lỗi)
                     </button>
+                    <label style="display:inline-flex; align-items:center; gap:6px; margin-left:10px; font-size:13px; font-weight:600; color:#0f172a; cursor:pointer; user-select:none;">
+    <input type="checkbox" id="chkLocNguoiCoPdf" style="width:16px; height:16px; cursor:pointer;">
+    Chỉ xuất người có nạp PDF
+</label>
                     <button type="button" id="btnClearTienDo" onclick="clearTienDo()" style="display:none; background:#ffffff; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer;">
                         ✖ Xóa
                     </button>
@@ -3815,7 +3819,30 @@ async function xuatExcelDoiSoatTienDo() {
         return;
     }
 
-    const { ketQuaChiTiet, dsCanXuLy, dsTongHopNguoi, dsNopThua } = tinhToanDoiSoatTienDo();
+    let { ketQuaChiTiet, dsCanXuLy, dsTongHopNguoi, dsNopThua } = tinhToanDoiSoatTienDo();
+
+    // Lọc riêng những người có nạp PDF (khi anh tích chọn check lẻ 1-2-3 người)
+    const chkLoc = document.getElementById("chkLocNguoiCoPdf");
+    const isLocCoPdf = !!(chkLoc && chkLoc.checked);
+    if (isLocCoPdf) {
+        const mkKey = (r) => `${r.DOI || ""}||${r.NHOM || ""}||${r.NGUOI_CAI || "(Chưa rõ tên)"}`;
+        const tapNguoiCoPdf = new Set();
+
+        ketQuaChiTiet.forEach(r => {
+            if (r.TEN_FILE_NOP && String(r.TEN_FILE_NOP).trim() !== "") {
+                tapNguoiCoPdf.add(mkKey(r));
+            }
+        });
+        dsTongHopNguoi.forEach(r => {
+            if ((r.DAT_CHUAN || 0) > 0 || (r.CO_FILE_NHUNG_LOI || 0) > 0 || (r.NOP_THUA || 0) > 0) {
+                tapNguoiCoPdf.add(mkKey(r));
+            }
+        });
+
+        dsTongHopNguoi = dsTongHopNguoi.filter(r => tapNguoiCoPdf.has(mkKey(r)));
+        ketQuaChiTiet = ketQuaChiTiet.filter(r => tapNguoiCoPdf.has(mkKey(r)));
+        dsCanXuLy = dsCanXuLy.filter(r => tapNguoiCoPdf.has(mkKey(r)));
+    }
     const now = new Date();
     const pad2 = (n) => String(n).padStart(2, "0");
     const stamp = `${pad2(now.getDate())}${pad2(now.getMonth() + 1)}${now.getFullYear()}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
