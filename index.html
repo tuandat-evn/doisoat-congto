@@ -3622,7 +3622,8 @@ function tinhToanDoiSoatTienDo() {
                 CO_FILE_NHUNG_LOI: 0,
                 THIEU_FILE: 0,
                 CHUA_CAI_BC: 0,
-                NOP_THUA: 0
+                NOP_THUA: 0,
+                NGHI_VAN_GAM_HANG: 0
             });
         }
         return thongKeNguoi.get(key);
@@ -3694,6 +3695,38 @@ function tinhToanDoiSoatTienDo() {
         const fDaiDien = filesChinh[0] || matchedFiles[0] || null;
         const metaDaiDien = fDaiDien ? layMetaAnToan(fDaiDien) : { thu_muc_goc: "", ma_dai: "", ngay_ten_file: "" };
 
+        // --- SOI LỆCH NGÀY BÁO CÁO VS NGÀY LẬP TRÌNH THỰC TẾ TRÊN PDF ---
+        const parseNgayUTC = (str) => {
+            if (!str) return null;
+            const s = String(str).trim();
+            let m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (m) return Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+            m = s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            return null;
+        };
+
+        const ngayLapTrinhPdf = fDaiDien ? String(fDaiDien.ngay_lap_trinh || "").trim() : "";
+        const ngayThucTeStr = ngayLapTrinhPdf || (metaDaiDien.ngay_ten_file || "");
+        const nguonNgay = ngayLapTrinhPdf ? "PDF" : (metaDaiDien.ngay_ten_file ? "Tên file" : "");
+        const tsBC = parseNgayUTC(row.NGAY_CAI);
+        const tsThuc = parseNgayUTC(ngayThucTeStr);
+
+        let lechNgayBC = "";
+        let canhBaoTienDo = "";
+        if (tsBC !== null && tsThuc !== null) {
+            const diffDays = Math.round((tsBC - tsThuc) / 86400000);
+            lechNgayBC = diffDays;
+            if (Math.abs(diffDays) > 30) {
+                canhBaoTienDo = `⏱️ Sai đồng hồ công tơ (lệch ${diffDays > 0 ? "+" : ""}${diffDays} ngày)`;
+            } else if (diffDays >= 2) {
+                canhBaoTienDo = `🚩 Nghi vấn găm hàng (+${diffDays} ngày${nguonNgay === "Tên file" ? " - theo Tên file" : ""})`;
+                tk.NGHI_VAN_GAM_HANG++;
+            } else if (diffDays < 0) {
+                canhBaoTienDo = `⚠️ Báo trước ngày cài (${diffDays} ngày)`;
+            }
+        }
+
         ketQuaChiTiet.push({
             ...row,
             TRANG_THAI_DOI_SOAT: trangThai,
@@ -3703,7 +3736,10 @@ function tinhToanDoiSoatTienDo() {
             TEN_FILE_NOP: matchedFiles.map(d => d.file_name).join(" | "),
             THU_MUC_NOP: tapThuMuc.join(" | "),
             MA_DAI_TEN_FILE: metaDaiDien.ma_dai || "",
-            NGAY_TEN_FILE: metaDaiDien.ngay_ten_file || ""
+            NGAY_TEN_FILE: metaDaiDien.ngay_ten_file || "",
+            NGAY_LAP_TRINH_PDF: ngayLapTrinhPdf,
+            LECH_NGAY_BC: lechNgayBC,
+            CANH_BAO_TIEN_DO: canhBaoTienDo
         });
     });
 
@@ -3838,27 +3874,29 @@ async function xuatExcelDoiSoatTienDo() {
             // SHEET 1: TỔNG HỢP THEO NGƯỜI CÀI
             // =================================================================
             const ws1 = wb.addWorksheet("1_TONG_HOP_NGUOI_CAI", { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
-            const h1 = ["STT", "ĐỘI", "NHÓM", "NGƯỜI CÀI", "TỔNG BÁO CÁO ĐÃ CÀI", "ĐỦ & ĐẠT CHUẨN", "CÓ FILE NHƯNG LỖI / QC", "THIẾU FILE PDF", "TỶ LỆ ĐẠT (%)", "CHƯA CÀI (THEO BC)", "FILE NỘP THỪA NGOÀI BC"];
+            const h1 = ["STT", "ĐỘI", "NHÓM", "NGƯỜI CÀI", "TỔNG BÁO CÁO ĐÃ CÀI", "ĐỦ & ĐẠT CHUẨN", "CÓ FILE NHƯNG LỖI / QC", "THIẾU FILE PDF", "TỶ LỆ ĐẠT (%)", "CHƯA CÀI (THEO BC)", "FILE NỘP THỪA NGOÀI BC", "NGHI VẤN GĂM HÀNG (≥2 NGÀY)"];
             applyHeaderAndAutoFilter(ws1, h1, (h) => {
-                if (h === "CÓ FILE NHƯNG LỖI / QC" || h === "THIẾU FILE PDF") return fillHeaderOrange;
+                if (h === "CÓ FILE NHƯNG LỖI / QC" || h === "THIẾU FILE PDF" || h === "NGHI VẤN GĂM HÀNG (≥2 NGÀY)") return fillHeaderOrange;
                 if (h === "FILE NỘP THỪA NGOÀI BC") return fillHeaderTeal;
                 return fillHeaderBlue;
             });
 
-            let sumTong = 0, sumDat = 0, sumLoi = 0, sumThieu = 0, sumChua = 0, sumThua = 0;
+            let sumTong = 0, sumDat = 0, sumLoi = 0, sumThieu = 0, sumChua = 0, sumThua = 0, sumGam = 0;
             dsTongHopNguoi.forEach((r, i) => {
+                const gamHang = r.NGHI_VAN_GAM_HANG || 0;
                 sumTong += r.TONG_DA_CAI;
                 sumDat += r.DAT_CHUAN;
                 sumLoi += r.CO_FILE_NHUNG_LOI;
                 sumThieu += r.THIEU_FILE;
                 sumChua += r.CHUA_CAI_BC;
                 sumThua += r.NOP_THUA;
+                sumGam += gamHang;
 
                 const tyLe = r.TONG_DA_CAI > 0 ? Number(((r.DAT_CHUAN / r.TONG_DA_CAI) * 100).toFixed(1)) : 0;
                 const row = ws1.addRow([
                     i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI,
                     r.TONG_DA_CAI, r.DAT_CHUAN, r.CO_FILE_NHUNG_LOI, r.THIEU_FILE,
-                    tyLe, r.CHUA_CAI_BC, r.NOP_THUA
+                    tyLe, r.CHUA_CAI_BC, r.NOP_THUA, gamHang
                 ]);
                 row.height = 22;
                 row.eachCell({ includeEmpty: true }, (cell, c) => {
@@ -3881,12 +3919,13 @@ async function xuatExcelDoiSoatTienDo() {
                     if (c === 7 && r.CO_FILE_NHUNG_LOI > 0) { cell.fill = fillWarn; cell.font = fontWarn; }
                     if (c === 8 && r.THIEU_FILE > 0) { cell.fill = fillErr; cell.font = fontErr; }
                     if (c === 9) { cell.font = tyLe >= 95 ? fontOk : (tyLe >= 80 ? fontWarn : fontErr); }
+                    if (c === 12 && gamHang > 0) { cell.fill = fillErr; cell.font = fontErr; }
                 });
             });
 
             // Dòng TỔNG CỘNG cuối Sheet 1
             const tyLeTong = sumTong > 0 ? Number(((sumDat / sumTong) * 100).toFixed(1)) : 0;
-            const totalRow = ws1.addRow(["", "TỔNG CỘNG", "", "", sumTong, sumDat, sumLoi, sumThieu, tyLeTong, sumChua, sumThua]);
+            const totalRow = ws1.addRow(["", "TỔNG CỘNG", "", "", sumTong, sumDat, sumLoi, sumThieu, tyLeTong, sumChua, sumThua, sumGam]);
             totalRow.height = 24;
             totalRow.eachCell({ includeEmpty: true }, (cell, c) => {
                 cell.font = fontBold;
@@ -3895,8 +3934,7 @@ async function xuatExcelDoiSoatTienDo() {
                 cell.alignment = { horizontal: c >= 5 ? "right" : (c === 2 ? "center" : "left"), vertical: "middle" };
                 if (c >= 5) cell.numFmt = (c === 9) ? "0.0" : "#,##0";
             });
-            setColWidths(ws1, [7, 20, 13, 25, 20, 17, 22, 16, 15, 18, 22]);
-
+            setColWidths(ws1, [7, 20, 13, 25, 20, 17, 22, 16, 15, 18, 22, 24]);
             // =================================================================
             // HÀM DÙNG CHUNG CHO SHEET 2 (CẦN XỬ LÝ) & SHEET 3 (TOÀN BỘ)
             // =================================================================
@@ -3904,13 +3942,15 @@ async function xuatExcelDoiSoatTienDo() {
                 "STT", "SO_CTO", "DOI", "NHOM", "NGUOI_CAI", "NGAY_CAI", "TRANG_THAI_BC",
                 "MA_DD", "MA_KHANG", "TEN_KHANG", "TEN_TRAM", "GHI_CHU",
                 "TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC",
-                "THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "TEN_FILE_NOP"
+                "THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE",
+                "NGAY_LAP_TRINH_PDF", "LECH_NGAY_BC", "CANH_BAO_TIEN_DO",
+                "TEN_FILE_NOP"
             ];
-            const orangeSetCT = new Set(["TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC"]);
-            const tealSetCT = new Set(["THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "TEN_FILE_NOP"]);
-            const textColsCT = new Set([2, 4, 8, 9, 18]); // 1-based: SO_CTO, NHOM, MA_DD, MA_KHANG, MA_DAI_TEN_FILE
-            const centerColsCT = new Set([1, 4, 6, 7, 13, 14, 15, 19]);
-            const colWidthsCT = [7, 16, 16, 10, 22, 13, 14, 20, 16, 30, 20, 16, 32, 13, 13, 44, 36, 21, 15, 36];
+            const orangeSetCT = new Set(["TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC", "LECH_NGAY_BC", "CANH_BAO_TIEN_DO"]);
+            const tealSetCT = new Set(["THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "NGAY_LAP_TRINH_PDF", "TEN_FILE_NOP"]);
+            const textColsCT = new Set([2, 4, 8, 9, 18]); // SO_CTO, NHOM, MA_DD, MA_KHANG, MA_DAI_TEN_FILE
+            const centerColsCT = new Set([1, 4, 6, 7, 13, 14, 15, 19, 20, 21]);
+            const colWidthsCT = [7, 16, 16, 10, 22, 13, 14, 20, 16, 30, 20, 16, 32, 13, 13, 44, 36, 21, 15, 20, 14, 34, 36];
 
             const buildSheetChiTiet = (sheetName, dataArr) => {
                 const ws = wb.addWorksheet(sheetName, { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
@@ -3921,12 +3961,15 @@ async function xuatExcelDoiSoatTienDo() {
                         i + 1, String(r.SO_CTO), r.DOI, String(r.NHOM), r.NGUOI_CAI, r.NGAY_CAI, r.TRANG_THAI_BC,
                         String(r.MA_DD), String(r.MA_KHANG), r.TEN_KHANG, r.TEN_TRAM, r.GHI_CHU,
                         r.TRANG_THAI_DOI_SOAT, r.CO_FILE_TRUOC, r.CO_FILE_SAU, r.CHI_TIET_LOI_QC,
-                        r.THU_MUC_NOP, String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE, r.TEN_FILE_NOP
+                        r.THU_MUC_NOP, String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE,
+                        r.NGAY_LAP_TRINH_PDF || "", r.LECH_NGAY_BC, r.CANH_BAO_TIEN_DO || "",
+                        r.TEN_FILE_NOP
                     ]);
                     const st = String(r.TRANG_THAI_DOI_SOAT || "");
                     const isDat = st.startsWith("✅");
                     const isLoi = st.startsWith("⚠️");
                     const isThieu = st.startsWith("❌");
+                    const cbTD = String(r.CANH_BAO_TIEN_DO || "");
 
                     row.eachCell({ includeEmpty: true }, (cell, c) => {
                         cell.font = fontNormal;
@@ -3940,7 +3983,7 @@ async function xuatExcelDoiSoatTienDo() {
                         cell.alignment = {
                             horizontal: centerColsCT.has(c) ? "center" : "left",
                             vertical: "middle",
-                            wrapText: (c === 16)
+                            wrapText: (c === 16 || c === 22)
                         };
 
                         if (c === 13) {
@@ -3951,6 +3994,10 @@ async function xuatExcelDoiSoatTienDo() {
                         } else if (c === 16 && r.CHI_TIET_LOI_QC) {
                             cell.fill = isThieu ? fillErr : fillWarnSoft;
                             cell.font = isThieu ? fontErr : fontWarnDetail;
+                        } else if ((c === 21 || c === 22) && cbTD) {
+                            if (cbTD.startsWith("🚩")) { cell.fill = fillErr; cell.font = fontErr; }
+                            else if (cbTD.startsWith("⚠️")) { cell.fill = fillWarn; cell.font = fontWarn; }
+                            else { cell.fill = fillNeutral; cell.font = fontBold; }
                         }
                     });
                 });
