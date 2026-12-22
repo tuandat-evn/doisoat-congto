@@ -4799,17 +4799,17 @@ function apDungLocChuSangCucBo(imgData, cw, ch, useMaxRgb) {
 }
 
 // Bộ lọc chuyên trị chữ trắng/hồng viền đỏ (iPhone GPS Camera) đè lên mặt công tơ sáng/nhiều chữ đen:
-// Chỉ giữ lại lõi trắng và nét chữ nằm sát viền đỏ -> xóa sạch 100% chữ đen, LCD & vỏ công tơ phía sau!
+// Dùng kênh Đỏ R trừ trung bình cục bộ kênh Xanh lá G (R - localMean(G)) giới hạn trong vùng viền đỏ:
+// Cả lõi trắng (R~240) lẫn viền hồng (R~230) đều nổi liền khối đen đặc trên nền trắng tinh, không bị đứt nét!
 function apDungLocVienDoLoiSang(imgData, cw, ch) {
     const d = imgData.data;
     const n = cw * ch;
     const redMask = new Uint8Array(n);
-    const redness = new Float32Array(n);
-    const minRgb = new Float32Array(n);
-    const integ = new Float64Array((cw + 1) * (ch + 1));
+    const rArr = new Float32Array(n);
+    const integG = new Float64Array((cw + 1) * (ch + 1));
 
     for (let y = 0; y < ch; y++) {
-        let rowSum = 0;
+        let rowSumG = 0;
         const rowOff = y * cw;
         const iRow = (y + 1) * (cw + 1);
         const iPrev = y * (cw + 1);
@@ -4817,18 +4817,15 @@ function apDungLocVienDoLoiSang(imgData, cw, ch) {
             const idx = rowOff + x;
             const p = idx * 4;
             const r = d[p], g = d[p + 1], b = d[p + 2];
-            const rd = r - Math.max(g, b);
-            const mn = Math.min(r, g, b);
-            redness[idx] = rd;
-            minRgb[idx] = mn;
-            if (rd > 17 && r > 125) redMask[idx] = 1;
-            rowSum += mn;
-            integ[iRow + x + 1] = integ[iPrev + x + 1] + rowSum;
+            rArr[idx] = r;
+            if ((r - Math.max(g, b)) > 16 && r > 130) redMask[idx] = 1;
+            rowSumG += g;
+            integG[iRow + x + 1] = integG[iPrev + x + 1] + rowSumG;
         }
     }
 
-    // Dãn nở 2 chiều O(N) bán kính r để bao trọn phần lõi trắng nằm giữa viền đỏ của ký tự
-    const radDil = Math.min(12, Math.max(4, Math.round(cw / 160)));
+    // Dãn nở 2 chiều O(N) bán kính nhỏ vừa đủ ôm trọn phần lõi trắng nằm giữa viền đỏ của ký tự
+    const radDil = Math.min(9, Math.max(3, Math.round(cw / 190)));
     const tmpH = new Uint8Array(n);
     for (let y = 0; y < ch; y++) {
         const rowOff = y * cw;
@@ -4838,10 +4835,8 @@ function apDungLocVienDoLoiSang(imgData, cw, ch) {
                 run = 0;
                 for (let k = 0; k <= Math.min(cw - 1, radDil); k++) run += redMask[rowOff + k];
             } else {
-                const addX = x + radDil;
-                const remX = x - radDil - 1;
-                if (addX < cw) run += redMask[rowOff + addX];
-                if (remX >= 0) run -= redMask[rowOff + remX];
+                if (x + radDil < cw) run += redMask[rowOff + x + radDil];
+                if (x - radDil - 1 >= 0) run -= redMask[rowOff + x - radDil - 1];
             }
             if (run > 0) tmpH[rowOff + x] = 1;
         }
@@ -4854,16 +4849,14 @@ function apDungLocVienDoLoiSang(imgData, cw, ch) {
                 run = 0;
                 for (let k = 0; k <= Math.min(ch - 1, radDil); k++) run += tmpH[k * cw + x];
             } else {
-                const addY = y + radDil;
-                const remY = y - radDil - 1;
-                if (addY < ch) run += tmpH[addY * cw + x];
-                if (remY >= 0) run -= tmpH[remY * cw + x];
+                if (y + radDil < ch) run += tmpH[(y + radDil) * cw + x];
+                if (y - radDil - 1 >= 0) run -= tmpH[(y - radDil - 1) * cw + x];
             }
             if (run > 0) nearRed[y * cw + x] = 1;
         }
     }
 
-    const radLoc = Math.min(20, Math.max(10, Math.round(Math.min(cw, ch) * 0.06)));
+    const radLoc = Math.min(32, Math.max(16, Math.round(ch * 0.14)));
     for (let y = 0; y < ch; y++) {
         const y0 = Math.max(0, y - radLoc), y1 = Math.min(ch - 1, y + radLoc);
         const r0 = y0 * (cw + 1), r1 = (y1 + 1) * (cw + 1);
@@ -4877,14 +4870,10 @@ function apDungLocVienDoLoiSang(imgData, cw, ch) {
             }
             const x0 = Math.max(0, x - radLoc), x1 = Math.min(cw - 1, x + radLoc);
             const area = (x1 - x0 + 1) * (y1 - y0 + 1);
-            const localMinMean = (integ[r1 + x1 + 1] - integ[r0 + x1 + 1] - integ[r1 + x0] + integ[r0 + x0]) / area;
-            const diffCore = minRgb[idx] - localMinMean;
-            const rd = redness[idx];
-            // Điểm thuộc lõi trắng của chữ (sáng hơn vùng xung quanh) hoặc nét mảnh màu đỏ rõ (° ' ")
-            let strength = 0;
-            if (minRgb[idx] > 125 && diffCore > 7) strength = Math.max(strength, (diffCore - 7) / 22);
-            if (rd > 24 && d[p] > 145) strength = Math.max(strength, (rd - 24) / 24);
-            let out = Math.round(255 * (1 - Math.min(1, Math.max(0, strength))));
+            const localBgG = (integG[r1 + x1 + 1] - integG[r0 + x1 + 1] - integG[r1 + x0] + integG[r0 + x0]) / area;
+            const diff = rArr[idx] - localBgG;
+            let out = Math.round(255 - (diff - 22) * (255 / 34));
+            if (out < 0) out = 0; else if (out > 255) out = 255;
             d[p] = d[p + 1] = d[p + 2] = out;
         }
     }
@@ -4908,11 +4897,11 @@ function demTyLeVienDoTrenPhai(fullCanvas, w, effectiveH) {
     return (redCnt / (total || 1)) * 100;
 }
 
-// BỘ TỰ ĐỘNG TÌM TEM XANH EVNHANOI + TÁCH MỰC ĐỎ + XOAY THẲNG + OCR SỐ TEM 6 CHỮ SỐ
+// BỘ TỰ ĐỘNG TÌM TEM XANH EVNHANOI + LỌC MỰC ĐỎ CỤC BỘ + XOAY THẲNG + CẮT BỎ 26A/EVNHANOI + OCR CHỈ SỐ (PSM 7)
 async function docSoTemTrenCanvas(fullCanvas, w, effectiveH, worker, excludeSerials = []) {
     try {
-        // 1. Thu nhỏ ảnh về chiều rộng ~360px để quét liên thông cực nhanh (< 8ms)
-        const targetW = Math.min(380, w);
+        // 1. Thu nhỏ ảnh về chiều rộng ~420px để quét liên thông cực nhanh (< 10ms)
+        const targetW = Math.min(420, w);
         const sc = targetW / w;
         const sw = Math.max(20, Math.round(w * sc));
         const sh = Math.max(20, Math.round(effectiveH * sc));
@@ -4927,13 +4916,13 @@ async function docSoTemTrenCanvas(fullCanvas, w, effectiveH, worker, excludeSeri
         for (let i = 0; i < n; i++) {
             const p = i * 4;
             const r = sData[p], g = sData[p + 1], b = sData[p + 2];
-            // Mực đỏ trên tem xanh: R - G > 15, R > 90, loại bỏ nhãn màu cam ("Trước" có G - B > 35)
-            if ((r - g) > 15 && r > 90 && (g - b) < 35) redMask[i] = 1;
+            // Mực đỏ trên tem xanh (kể cả phần bị bóng la bàn che mờ): R - G > 13, R > 75, loại nhãn cam ("Trước")
+            if ((r - g) > 13 && r > 75 && (g - b) < 35) redMask[i] = 1;
         }
 
-        // Dãn nở ngang để nối 6 chữ số đỏ liền thành 1 khối ngang
-        const rx = Math.max(3, Math.round(sw * 0.015));
-        const ry = Math.max(1, Math.round(sh * 0.004));
+        // Dãn nở ngang vừa đủ nối 6 chữ số tem đỏ nhưng hạn chế dính chữ "26A" bên trái
+        const rx = Math.max(2, Math.round(sw * 0.011));
+        const ry = Math.max(1, Math.round(sh * 0.003));
         const tmpH = new Uint8Array(n);
         for (let y = 0; y < sh; y++) {
             const rowOff = y * sw;
@@ -4982,18 +4971,17 @@ async function docSoTemTrenCanvas(fullCanvas, w, effectiveH, worker, excludeSeri
                 if (cy < minY) minY = cy;
                 if (cy > maxY) maxY = cy;
                 if (redMask[cur]) redPix++;
-                const nbs = [cur - 1, cur + 1, cur - sw, cur + sw];
-                if (cx > 0 && joined[nbs[0]] && !visited[nbs[0]]) { visited[nbs[0]] = 1; queue[qt++] = nbs[0]; }
-                if (cx + 1 < sw && joined[nbs[1]] && !visited[nbs[1]]) { visited[nbs[1]] = 1; queue[qt++] = nbs[1]; }
-                if (cy > 0 && joined[nbs[2]] && !visited[nbs[2]]) { visited[nbs[2]] = 1; queue[qt++] = nbs[2]; }
-                if (cy + 1 < sh && joined[nbs[3]] && !visited[nbs[3]]) { visited[nbs[3]] = 1; queue[qt++] = nbs[3]; }
+                if (cx > 0 && joined[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[qt++] = cur - 1; }
+                if (cx + 1 < sw && joined[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[qt++] = cur + 1; }
+                if (cy > 0 && joined[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; queue[qt++] = cur - sw; }
+                if (cy + 1 < sh && joined[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; queue[qt++] = cur + sw; }
             }
             const cw = maxX - minX + 1, ch = maxY - minY + 1;
             if (minY > sh * 0.90) continue;
             const aspect = cw / Math.max(1, ch);
-            if (!(cw >= sw * 0.055 && cw <= sw * 0.48 && ch >= sh * 0.010 && ch <= sh * 0.12 && aspect >= 1.5 && aspect <= 8.5)) continue;
+            if (!(cw >= sw * 0.055 && cw <= sw * 0.50 && ch >= sh * 0.012 && ch <= sh * 0.14 && aspect >= 1.6 && aspect <= 8.0)) continue;
 
-            // Kiểm tra nền giấy xanh đặc trưng của tem lập trình EVNHANOI bao quanh khung chữ đỏ
+            // Kiểm tra nền giấy xanh đặc trưng của tem lập trình EVNHANOI
             const bx0 = Math.max(0, minX - Math.round(cw * 0.20));
             const bx1 = Math.min(sw - 1, maxX + Math.round(cw * 0.20));
             const by0 = Math.max(0, minY - Math.round(ch * 1.2));
@@ -5017,10 +5005,12 @@ async function docSoTemTrenCanvas(fullCanvas, w, effectiveH, worker, excludeSeri
             const blueness = blueSum / bgCnt;
             const blueFrac = blueHit / bgCnt;
             const bgLum = lumSum / bgCnt;
-            if ((blueness < 8 && blueFrac < 0.30) || bgLum < 110) continue;
+            if ((blueness < 8 && blueFrac < 0.30) || bgLum < 105) continue;
 
             const redDens = redPix / Math.max(1, cw * ch);
-            const score = blueness * 2.5 + blueFrac * 80 + (25 - Math.abs(aspect - 3.6) * 5) + redDens * 40;
+            // Ưu tiên khung chữ kích thước lớn (6 số tem to gấp ~2.5 lần dòng chữ "EVNHANOI" phía trên)
+            const sizeBonus = Math.log1p(cw * ch) * 28;
+            const score = blueness * 2.0 + blueFrac * 60 + sizeBonus + (25 - Math.abs(aspect - 3.6) * 4.5) + redDens * 30;
             cands.push({
                 score,
                 x: Math.round(minX / sc),
@@ -5032,104 +5022,200 @@ async function docSoTemTrenCanvas(fullCanvas, w, effectiveH, worker, excludeSeri
         if (cands.length === 0) return "";
         cands.sort((a, b) => b.score - a.score);
 
-        // 2. Thử OCR tối đa 2 ứng viên sáng giá nhất ở độ phân giải gốc (tách kênh R-G + xoay thẳng tự động)
         const exclSet = new Set((excludeSerials || []).map(x => String(x || "").replace(/\D/g, "")));
         const topK = cands.slice(0, 2);
         let fallback5or7 = "";
 
-        for (const cand of topK) {
-            const padX = Math.max(10, Math.round(cand.cw * 0.16));
-            const padY = Math.max(8, Math.round(cand.ch * 0.35));
-            const rx0 = Math.max(0, cand.x - padX);
-            const ry0 = Math.max(0, cand.y - padY);
-            const rx1 = Math.min(w, cand.x + cand.cw + padX);
-            const ry1 = Math.min(effectiveH, cand.y + cand.ch + padY);
-            const rw = rx1 - rx0, rh = ry1 - ry0;
-            if (rw < 15 || rh < 8) continue;
-
-            const upScale = Math.min(4.0, Math.max(2.0, 96 / Math.max(1, cand.ch)));
-            const outW = Math.round(rw * upScale), outH = Math.round(rh * upScale);
-            const cCrop = document.createElement("canvas");
-            cCrop.width = outW; cCrop.height = outH;
-            const cCtx = cCrop.getContext("2d", { willReadFrequently: true });
-            cCtx.imageSmoothingEnabled = true;
-            cCtx.imageSmoothingQuality = "high";
-            cCtx.drawImage(fullCanvas, rx0, ry0, rw, rh, 0, 0, outW, outH);
-
-            const idata = cCtx.getImageData(0, 0, outW, outH);
-            const dd = idata.data;
-            const rgArr = new Float32Array(outW * outH);
-            for (let i = 0; i < outW * outH; i++) {
-                rgArr[i] = dd[i * 4] - dd[i * 4 + 1]; // R - G: mực đỏ dương mạnh, tem xanh âm mạnh!
+        // Khóa chế độ OCR 1 dòng chỉ đọc chữ số (PSM 7 + whitelist 0-9), luôn khôi phục trong finally!
+        try {
+            if (typeof worker.setParameters === "function") {
+                await worker.setParameters({
+                    tessedit_char_whitelist: "0123456789",
+                    tessedit_pageseg_mode: "7"
+                });
             }
-            // Chuẩn hóa động theo phân vị p20..p97 của chính miếng tem (ăn tốt cả tem bị lóa nhạt)
-            const sortedRg = Float32Array.from(rgArr).sort();
-            const p20 = sortedRg[Math.floor(sortedRg.length * 0.20)];
-            const p97 = sortedRg[Math.floor(sortedRg.length * 0.97)];
-            const span = Math.max(18, p97 - p20);
-            const thresh = p20 + span * 0.50;
 
-            let sumX = 0, sumY = 0, cntInk = 0;
-            for (let y = 0; y < outH; y++) {
-                const ro = y * outW;
-                for (let x = 0; x < outW; x++) {
-                    const v = rgArr[ro + x];
-                    let out = Math.round(255 - ((v - (thresh - span * 0.12)) / (span * 0.28)) * 255);
-                    if (out < 0) out = 0; else if (out > 255) out = 255;
-                    const p = (ro + x) * 4;
-                    dd[p] = dd[p + 1] = dd[p + 2] = out;
-                    if (out < 110) { sumX += x; sumY += y; cntInk++; }
-                }
-            }
-            cCtx.putImageData(idata, 0, 0);
+            for (const cand of topK) {
+                // Cắt sát viền trên/dưới để không kéo nhầm chữ EVNHANOI vào khung
+                const padX = Math.max(5, Math.round(cand.cw * 0.09));
+                const padY = Math.max(3, Math.round(cand.ch * 0.15));
+                const rx0 = Math.max(0, cand.x - padX);
+                const ry0 = Math.max(0, cand.y - padY);
+                const rx1 = Math.min(w, cand.x + cand.cw + padX);
+                const ry1 = Math.min(effectiveH, cand.y + cand.ch + padY);
+                const rw = rx1 - rx0, rh = ry1 - ry0;
+                if (rw < 15 || rh < 8) continue;
 
-            // Tự động tính góc nghiêng của dãy số đỏ và xoay thẳng lại (trị ca tem dán chéo 15-25 độ)
-            let finalCanvas = cCrop;
-            if (cntInk > 30) {
-                const mx = sumX / cntInk, my = sumY / cntInk;
-                let vx = 0, vy = 0, cxy = 0;
+                const upScale = Math.min(4.5, Math.max(2.2, 92 / Math.max(1, cand.ch)));
+                const outW = Math.round(rw * upScale), outH = Math.round(rh * upScale);
+                const cCrop = document.createElement("canvas");
+                cCrop.width = outW; cCrop.height = outH;
+                const cCtx = cCrop.getContext("2d", { willReadFrequently: true });
+                cCtx.imageSmoothingEnabled = true;
+                cCtx.imageSmoothingQuality = "high";
+                cCtx.drawImage(fullCanvas, rx0, ry0, rw, rh, 0, 0, outW, outH);
+
+                // Tách mực đỏ bằng Lọc Cục Bộ (Integral Image trên kênh R-G) -> giữ lỗ trong số 8, 4, 3, 2, 0 sắc nét!
+                const idata = cCtx.getImageData(0, 0, outW, outH);
+                const dd = idata.data;
+                const rgArr = new Float32Array(outW * outH);
+                const integRg = new Float64Array((outW + 1) * (outH + 1));
                 for (let y = 0; y < outH; y++) {
+                    let rSum = 0;
                     const ro = y * outW;
+                    const iR = (y + 1) * (outW + 1);
+                    const iP = y * (outW + 1);
                     for (let x = 0; x < outW; x++) {
-                        if (dd[(ro + x) * 4] < 110) {
-                            const dx = x - mx, dy = y - my;
-                            vx += dx * dx; vy += dy * dy; cxy += dx * dy;
-                        }
+                        const p = (ro + x) * 4;
+                        const v = dd[p] - dd[p + 1]; // R - G
+                        rgArr[ro + x] = v;
+                        rSum += v;
+                        integRg[iR + x + 1] = integRg[iP + x + 1] + rSum;
                     }
                 }
-                const angRad = 0.5 * Math.atan2(2 * cxy, vx - vy);
-                const angDeg = angRad * (180 / Math.PI);
-                if (Math.abs(angDeg) > 3.5 && Math.abs(angDeg) < 35) {
-                    const diag = Math.ceil(Math.hypot(outW, outH));
-                    const cRot = document.createElement("canvas");
-                    cRot.width = diag; cRot.height = Math.max(outH + 24, Math.round(diag * 0.55));
-                    const rCtx = cRot.getContext("2d");
-                    rCtx.fillStyle = "#ffffff";
-                    rCtx.fillRect(0, 0, cRot.width, cRot.height);
-                    rCtx.translate(cRot.width / 2, cRot.height / 2);
-                    rCtx.rotate(-angRad);
-                    rCtx.drawImage(cCrop, -outW / 2, -outH / 2);
-                    finalCanvas = cRot;
+
+                const sortedRg = Float32Array.from(rgArr).sort();
+                const p30 = sortedRg[Math.floor(sortedRg.length * 0.30)];
+                const p99 = sortedRg[Math.floor(sortedRg.length * 0.99)];
+                const span = Math.max(16, p99 - p30);
+                const radLoc = Math.max(12, Math.round(outH * 0.30));
+
+                let sumX = 0, sumY = 0, cntInk = 0;
+                for (let y = 0; y < outH; y++) {
+                    const y0 = Math.max(0, y - radLoc), y1 = Math.min(outH - 1, y + radLoc);
+                    const r0 = y0 * (outW + 1), r1 = (y1 + 1) * (outW + 1);
+                    const ro = y * outW;
+                    for (let x = 0; x < outW; x++) {
+                        const x0 = Math.max(0, x - radLoc), x1 = Math.min(outW - 1, x + radLoc);
+                        const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+                        const localRg = (integRg[r1 + x1 + 1] - integRg[r0 + x1 + 1] - integRg[r1 + x0] + integRg[r0 + x0]) / area;
+                        const v = rgArr[ro + x];
+                        const diffRg = v - localRg;
+                        const globS = (v - (p30 + 0.22 * span)) / (0.26 * span);
+                        const locS = (diffRg - 0.13 * span) / (0.24 * span);
+                        const inkS = Math.min(1, Math.max(0, Math.min(globS, locS)));
+                        const out = Math.round(255 * (1 - inkS));
+                        const p = (ro + x) * 4;
+                        dd[p] = dd[p + 1] = dd[p + 2] = out;
+                        if (out < 140) { sumX += x; sumY += y; cntInk++; }
+                    }
+                }
+                cCtx.putImageData(idata, 0, 0);
+
+                // Xoay thẳng dãy số TRƯỚC khi cắt lọc khung (trị các tem dán chéo 4-25 độ)
+                let workCanvas = cCrop;
+                if (cntInk > 30) {
+                    const mx = sumX / cntInk, my = sumY / cntInk;
+                    let vx = 0, vy = 0, cxy = 0;
+                    for (let y = 0; y < outH; y++) {
+                        const ro = y * outW;
+                        for (let x = 0; x < outW; x++) {
+                            if (dd[(ro + x) * 4] < 140) {
+                                const dx = x - mx, dy = y - my;
+                                vx += dx * dx; vy += dy * dy; cxy += dx * dy;
+                            }
+                        }
+                    }
+                    const angRad = 0.5 * Math.atan2(2 * cxy, vx - vy);
+                    const angDeg = angRad * (180 / Math.PI);
+                    if (Math.abs(angDeg) > 2.5 && Math.abs(angDeg) < 35) {
+                        const diag = Math.ceil(Math.hypot(outW, outH));
+                        const rotH = outH + 30;
+                        const cRot = document.createElement("canvas");
+                        cRot.width = diag; cRot.height = rotH;
+                        const rCtx = cRot.getContext("2d", { willReadFrequently: true });
+                        rCtx.fillStyle = "#ffffff";
+                        rCtx.fillRect(0, 0, diag, rotH);
+                        rCtx.translate(diag / 2, rotH / 2);
+                        rCtx.rotate(-angRad);
+                        rCtx.drawImage(cCrop, -outW / 2, -outH / 2);
+                        workCanvas = cRot;
+                    }
+                }
+
+                // Tự động định khung đúng 6 chữ số lớn (loại sạch "26A" bên trái & "EVNHANOI" phía trên, vẫn giữ nguyên chân ngang số 2!)
+                const oW = workCanvas.width, oH = workCanvas.height;
+                const wCtx = workCanvas.getContext("2d", { willReadFrequently: true });
+                const wData = wCtx.getImageData(0, 0, oW, oH).data;
+                const nPix = oW * oH;
+                const bin = new Uint8Array(nPix);
+                for (let i = 0; i < nPix; i++) if (wData[i * 4] < 160) bin[i] = 1;
+
+                const vis2 = new Uint8Array(nPix);
+                const q2 = new Int32Array(nPix);
+                const comps = [];
+                for (let i = 0; i < nPix; i++) {
+                    if (!bin[i] || vis2[i]) continue;
+                    let qh = 0, qt = 0;
+                    q2[qt++] = i; vis2[i] = 1;
+                    let x0 = oW, x1 = 0, y0 = oH, y1 = 0, area = 0, sumCy = 0;
+                    while (qh < qt) {
+                        const cur = q2[qh++];
+                        const cx = cur % oW, cy = (cur / oW) | 0;
+                        if (cx < x0) x0 = cx; if (cx > x1) x1 = cx;
+                        if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+                        area++; sumCy += cy;
+                        if (cx > 0 && bin[cur - 1] && !vis2[cur - 1]) { vis2[cur - 1] = 1; q2[qt++] = cur - 1; }
+                        if (cx + 1 < oW && bin[cur + 1] && !vis2[cur + 1]) { vis2[cur + 1] = 1; q2[qt++] = cur + 1; }
+                        if (cy > 0 && bin[cur - oW] && !vis2[cur - oW]) { vis2[cur - oW] = 1; q2[qt++] = cur - oW; }
+                        if (cy + 1 < oH && bin[cur + oW] && !vis2[cur + oW]) { vis2[cur + oW] = 1; q2[qt++] = cur + oW; }
+                    }
+                    const ccw = x1 - x0 + 1, cch = y1 - y0 + 1;
+                    if (cch < oH * 0.18 || area < 18 || ccw > oW * 0.42) continue;
+                    comps.push({ x0, y0, x1, y1, cw: ccw, ch: cch, cy: sumCy / area });
+                }
+
+                let finalCanvas = workCanvas;
+                if (comps.length >= 4) {
+                    const hs = comps.map(c => c.ch).sort((a, b) => a - b);
+                    const refH = hs[Math.min(hs.length - 1, Math.floor(hs.length * 0.72))];
+                    let kept = comps.filter(c => c.ch >= 0.52 * refH && c.ch <= 1.48 * refH);
+                    if (kept.length >= 4) {
+                        const cys = kept.map(c => c.cy).sort((a, b) => a - b);
+                        const medCy = cys[Math.floor(cys.length / 2)];
+                        kept = kept.filter(c => Math.abs(c.cy - medCy) <= refH * 0.48);
+                    }
+                    if (kept.length >= 4) {
+                        const bx0 = Math.max(0, Math.min(...kept.map(c => c.x0)) - 4);
+                        const by0 = Math.max(0, Math.min(...kept.map(c => c.y0)) - 4);
+                        const bx1 = Math.min(oW, Math.max(...kept.map(c => c.x1)) + 5);
+                        const by1 = Math.min(oH, Math.max(...kept.map(c => c.y1)) + 6);
+                        const bw = bx1 - bx0, bh = by1 - by0;
+                        const pad = 26;
+                        const cFinal = document.createElement("canvas");
+                        cFinal.width = bw + pad * 2;
+                        cFinal.height = bh + pad * 2;
+                        const fCtx = cFinal.getContext("2d");
+                        fCtx.fillStyle = "#ffffff";
+                        fCtx.fillRect(0, 0, cFinal.width, cFinal.height);
+                        fCtx.drawImage(workCanvas, bx0, by0, bw, bh, pad, pad, bw, bh);
+                        finalCanvas = cFinal;
+                    }
+                }
+
+                const { data: sOcr } = await worker.recognize(finalCanvas);
+                const digitsOnly = String(sOcr.text || "").replace(/[^0-9]/g, "");
+                if (digitsOnly.length === 6 && !exclSet.has(digitsOnly) && !/^202\d{3}$/.test(digitsOnly)) {
+                    return digitsOnly;
+                }
+                // Nếu đọc dính thêm 1-2 số (vd 26A ở mép trái bị nhận thành 26238437 -> lấy 6 số cuối!)
+                if (digitsOnly.length > 6 && digitsOnly.length <= 9) {
+                    const last6 = digitsOnly.slice(-6);
+                    if (!exclSet.has(last6) && !/^202\d{3}$/.test(last6)) return last6;
+                }
+                if (!fallback5or7 && digitsOnly.length === 5 && !exclSet.has(digitsOnly)) {
+                    fallback5or7 = digitsOnly;
                 }
             }
-
-            const { data: sOcr } = await worker.recognize(finalCanvas);
-            const rawTxt = String(sOcr.text || "")
-                .replace(/[OoQq]/g, "0")
-                .replace(/[Il|!]/g, "1")
-                .replace(/[Ss]/g, "5")
-                .replace(/[Bb]/g, "8")
-                .replace(/[Zz]/g, "2");
-            // Ưu tiên số 6 chữ số liên tiếp (chuẩn SoTemCQ EVNHANOI, giữ nguyên số 0 đầu như 054348)
-            const m6 = rawTxt.match(/\b(\d{6})\b/g) || [];
-            for (const s6 of m6) {
-                if (!exclSet.has(s6) && !/^202\d{3}$/.test(s6)) return s6;
-            }
-            // Dự phòng nếu chữ số bị tách khoảng trắng nhỏ (vd "238 451" -> "238451")
-            const compactLines = rawTxt.split(/\r?\n/).map(ln => ln.replace(/[^0-9]/g, "")).filter(s => s.length >= 5 && s.length <= 7);
-            for (const d of compactLines) {
-                if (d.length === 6 && !exclSet.has(d)) return d;
-                if (!fallback5or7 && (d.length === 5 || d.length === 7) && !exclSet.has(d)) fallback5or7 = d;
+        } finally {
+            // BẮT BUỘC trả lại cấu hình mặc định cho worker để không ảnh hưởng OCR GPS/Serial của ảnh sau
+            if (typeof worker.setParameters === "function") {
+                try {
+                    await worker.setParameters({
+                        tessedit_char_whitelist: "",
+                        tessedit_pageseg_mode: "3"
+                    });
+                } catch (e) {}
             }
         }
         return fallback5or7;
@@ -5186,21 +5272,102 @@ function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
     return c;
 }
 
-// 4. Bộ phân tích Tọa độ GPS (Thập phân + Độ-Phút-Giây DMS + Tách độc lập vùng VN chống nhiễu OCR)
-function quyDoiDMSSangThapPhan(deg, min, sec, hemi, isLon = false) {
-    let dStr = String(deg || "").trim();
-    // Xử lý lỗi OCR dính ký hiệu ° thành số 0 cuối độ (vd: 20° -> 200, 105° -> 1050)
-    if (!isLon && dStr.length === 3 && dStr.endsWith("0")) {
-        const cand = parseInt(dStr.slice(0, 2), 10);
-        if (cand >= 8 && cand <= 24) dStr = String(cand);
-    } else if (isLon && dStr.length === 4 && dStr.endsWith("0")) {
-        const cand = parseInt(dStr.slice(0, 3), 10);
-        if (cand >= 102 && cand <= 110) dStr = String(cand);
+// 4. Bộ phân tích Tọa độ GPS (Khóa chặt vùng Việt Nam 8..24°N & 102..110.5°E — chống tuyệt đối ra số lung tung)
+function phanTichMotThanhPhanDMS(part, isLon) {
+    if (!part) return null;
+    let s = String(part)
+        .replace(/[°º\*oO]/g, " ")
+        .replace(/['’`´"”“]/g, " ")
+        .replace(/\s+[|lI!]\s+/g, " ")
+        .replace(/(\d)[|lI!]{1,2}(?=\s|,|$)/g, "$1 ");
+
+    const tokens = s.match(/\d+(?:\.\d+)?/g) || [];
+    if (tokens.length < 2) return null;
+
+    let degS = tokens[0];
+    let rest = tokens.slice(1);
+
+    // Xử lý lỗi OCR dính ký hiệu ° thành số 0/6/8/9 ở cuối độ hoặc dính độ+phút liền nhau
+    if (!isLon) {
+        if (degS.length === 3 && /[0689]$/.test(degS)) {
+            const c2 = parseInt(degS.slice(0, 2), 10);
+            if (c2 >= 8 && c2 <= 23) degS = String(c2);
+        } else if (degS.length === 4) {
+            const c2 = parseInt(degS.slice(0, 2), 10);
+            const m2 = parseInt(degS.slice(2, 4), 10);
+            if (c2 >= 8 && c2 <= 23 && m2 < 60) {
+                rest = [degS.slice(2, 4), ...rest];
+                degS = String(c2);
+            }
+        }
+        const deg = parseFloat(degS);
+        if (isNaN(deg) || deg < 8 || deg > 24) return null;
+        return hoanThienDMSTuMang(deg, rest, false);
+    } else {
+        if (degS.length === 4 && /[0689]$/.test(degS)) {
+            const c3 = parseInt(degS.slice(0, 3), 10);
+            if (c3 >= 102 && c3 <= 110) degS = String(c3);
+        } else if (degS.length === 5) {
+            const c3 = parseInt(degS.slice(0, 3), 10);
+            const m2 = parseInt(degS.slice(3, 5), 10);
+            if (c3 >= 102 && c3 <= 110 && m2 < 60) {
+                rest = [degS.slice(3, 5), ...rest];
+                degS = String(c3);
+            }
+        }
+        const deg = parseFloat(degS);
+        if (isNaN(deg) || deg < 102 || deg > 110.5) return null;
+        return hoanThienDMSTuMang(deg, rest, true);
     }
-    const d = parseFloat(dStr), m = parseFloat(min), s = parseFloat(sec || "0");
-    if (isNaN(d) || isNaN(m) || isNaN(s) || m >= 60 || s >= 60) return null;
-    let val = d + m / 60 + s / 3600;
-    if (hemi && /^[SWsw]$/.test(hemi)) val = -val;
+}
+
+function hoanThienDMSTuMang(deg, rest, isLon) {
+    if (!rest || rest.length === 0) return null;
+    let arr = [...rest];
+
+    // Nếu dấu nháy ' bị OCR đọc thành số 1 đứng tách giữa phút và giây (vd ["51", "1", "52"]) -> bỏ số 1 rác
+    if (arr.length >= 3 && (arr[1] === "1" || arr[1] === "11") && arr[0].length <= 2 && arr[2].length <= 2) {
+        arr = [arr[0], arr[2]];
+    }
+
+    let minRaw = arr[0];
+    if (minRaw.includes(".")) {
+        const mn = parseFloat(minRaw);
+        if (isNaN(mn) || mn >= 60) return null;
+        const val = deg + mn / 60;
+        if (!isLon && (val < 8 || val > 24)) return null;
+        if (isLon && (val < 102 || val > 110.5)) return null;
+        return val;
+    }
+
+    // Nếu dấu ' dính thành số 1 cuối phút (vd "511" -> "51")
+    if (minRaw.length === 3 && minRaw.endsWith("1") && parseInt(minRaw.slice(0, 2), 10) < 60) {
+        minRaw = minRaw.slice(0, 2);
+    } else if (minRaw.length === 4 && arr.length === 1 && parseInt(minRaw.slice(0, 2), 10) < 60 && parseInt(minRaw.slice(2, 4), 10) < 60) {
+        arr = [minRaw.slice(0, 2), minRaw.slice(2, 4)];
+        minRaw = arr[0];
+    }
+    const mn = parseFloat(minRaw);
+    if (isNaN(mn) || mn >= 60) return null;
+
+    let sc = 0;
+    if (arr.length >= 2) {
+        let secRaw = arr[1];
+        if (!secRaw.includes(".")) {
+            if (secRaw.length === 4 && secRaw.endsWith("11") && parseInt(secRaw.slice(0, 2), 10) < 60) {
+                secRaw = secRaw.slice(0, 2);
+            } else if (secRaw.length === 3 && secRaw.endsWith("1") && parseInt(secRaw.slice(0, 2), 10) < 60) {
+                secRaw = secRaw.slice(0, 2);
+            }
+        }
+        const scVal = parseFloat(secRaw);
+        if (isNaN(scVal) || scVal >= 60) return null;
+        sc = scVal;
+    }
+
+    const val = deg + mn / 60 + sc / 3600;
+    if (!isLon && (val < 8 || val > 24)) return null;
+    if (isLon && (val < 102 || val > 110.5)) return null;
     return val;
 }
 
@@ -5208,59 +5375,53 @@ function phanTichToaDoTuText(rawText) {
     const res = { lat: "", lon: "" };
     if (!rawText) return res;
     let txt = String(rawText)
-        .replace(/[|lI](?=\d)/g, "1")
-        .replace(/(\d)[|](?=\d)/g, "$11")
-        .replace(/[Oo](?=\d)/g, "0")
         .replace(/[’‘`´]/g, "'")
         .replace(/[”“]/g, '"')
         .replace(/(\d)\s*,\s*(\d{4,7})/g, "$1.$2")
         .replace(/(\d)\s*\.\s*(\d{4,7})/g, "$1.$2")
         .replace(/\s+/g, " ");
 
-    // Mẫu 1A: Độ-Phút-Giây (DMS) tách độc lập N/S và E/W (chịu được dính chữ, mất dấu nháy, ° đọc thành 0/o/*)
-    const mLatDms1 = txt.match(/(?:^|[^A-Za-z])([NSns])\s*(\d{2,3})\s*[°º\*o']?\s*[\s'\-\.]*\s*([0-5]?\d)\s*['’"\.,:\s]+\s*([0-5]?\d(?:\.\d+)?)/);
-    const mLonDms1 = txt.match(/(?:^|[^A-Za-z])([EWew])\s*(\d{3,4})\s*[°º\*o']?\s*[\s'\-\.]*\s*([0-5]?\d)\s*['’"\.,:\s]+\s*([0-5]?\d(?:\.\d+)?)/);
-    if (mLatDms1 && mLonDms1) {
-        const lat = quyDoiDMSSangThapPhan(mLatDms1[2], mLatDms1[3], mLatDms1[4], mLatDms1[1], false);
-        const lon = quyDoiDMSSangThapPhan(mLonDms1[2], mLonDms1[3], mLonDms1[4], mLonDms1[1], true);
-        if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    // Mẫu 1A: Cặp DMS chuẩn iPhone GPS Camera trên cùng dòng: N 20° 51' 52", E 105° 48' 36"
+    const mPair = txt.match(/(?:^|[\s,;|(\[])N\s*([0-9°º\*oO'"|lI!.\-\s]{4,24}?)[,;\s]+E\s*([0-9°º\*oO'"|lI!.\-\s]{5,26})/);
+    if (mPair) {
+        const lat = phanTichMotThanhPhanDMS(mPair[1], false);
+        const lon = phanTichMotThanhPhanDMS(mPair[2], true);
+        if (lat !== null && lon !== null) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
             return res;
         }
     }
 
-    // Mẫu 1B: Độ-Phút-Giây (DMS) kiểu N/E đứng sau (vd: 20° 51' 52" N, 105° 48' 36" E)
-    const mLatDms2 = txt.match(/\b(\d{2,3})\s*[°º\*o]\s*([0-5]?\d)\s*['\.,\s]+\s*([0-5]?\d(?:\.\d+)?)\s*(?:"|'')?\s*([NSns])\b/);
-    const mLonDms2 = txt.match(/\b(\d{3,4})\s*[°º\*o]\s*([0-5]?\d)\s*['\.,\s]+\s*([0-5]?\d(?:\.\d+)?)\s*(?:"|'')?\s*([EWew])\b/);
-    if (mLatDms2 && mLonDms2) {
-        const lat = quyDoiDMSSangThapPhan(mLatDms2[1], mLatDms2[2], mLatDms2[3], mLatDms2[4], false);
-        const lon = quyDoiDMSSangThapPhan(mLonDms2[1], mLonDms2[2], mLonDms2[3], mLonDms2[4], true);
-        if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    // Mẫu 1B: DMS kiểu N/E đứng sau (vd: 20° 51' 52" N, 105° 48' 36" E)
+    const mRev = txt.match(/\b((?:2[0-3]|1\d|0?[89])[0-9°º\*oO'"|lI!.\-\s]{3,20})N[,;\s]+((?:10[2-9]|110)[0-9°º\*oO'"|lI!.\-\s]{4,22})E\b/i);
+    if (mRev) {
+        const lat = phanTichMotThanhPhanDMS(mRev[1], false);
+        const lon = phanTichMotThanhPhanDMS(mRev[2], true);
+        if (lat !== null && lon !== null) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
             return res;
         }
     }
 
-    // Mẫu 1C: Độ + Phút thập phân (vd: N 20° 51.867', E 105° 48.600')
-    const mLatDm = txt.match(/\b([NSns])\s*(\d{2,3})\s*[°º\*o]?\s*([0-5]?\d\.\d{2,5})/);
-    const mLonDm = txt.match(/\b([EWew])\s*(\d{3,4})\s*[°º\*o]?\s*([0-5]?\d\.\d{2,5})/);
-    if (mLatDm && mLonDm) {
-        const lat = quyDoiDMSSangThapPhan(mLatDm[2], mLatDm[3], 0, mLatDm[1], false);
-        const lon = quyDoiDMSSangThapPhan(mLonDm[2], mLonDm[3], 0, mLonDm[1], true);
-        if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    // Mẫu 1C: DMS khi OCR đánh rơi chữ N hoặc E nhưng vẫn giữ đúng cấu trúc Độ-Phút-Giây Việt Nam
+    const mBare = txt.match(/\b((?:2[0-3]|1\d|0?[89])\s*[°º\*o0689]?\s+[0-5]?\d\s*['"|lI!\s]+\s*[0-5]?\d)\s*["'|lI!,\s]+\s*((?:10[2-9]|110)\s*[°º\*o0689]?\s+[0-5]?\d\s*['"|lI!\s]+\s*[0-5]?\d)/);
+    if (mBare) {
+        const lat = phanTichMotThanhPhanDMS(mBare[1], false);
+        const lon = phanTichMotThanhPhanDMS(mBare[2], true);
+        if (lat !== null && lon !== null) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
             return res;
         }
     }
 
-    // Mẫu 2A: Tách độc lập Vĩ độ & Kinh độ thập phân vùng Việt Nam (chịu được mọi ký tự °N / 0N / xuống dòng ở giữa!)
-    const mVnLat = txt.match(/\b(2[0-3]|1\d|0?[89])\.(\d{4,7})/);
-    const mVnLon = txt.match(/\b(10[2-9]|110)\.(\d{4,7})/);
+    // Mẫu 2A: Tọa độ thập phân chuẩn Timemark vùng Việt Nam (vd: 20.882153°N, 105.782435°E)
+    const txtDec = txt.replace(/[|lI](?=\d)/g, "1").replace(/[Oo](?=\d)/g, "0");
+    const mVnLat = txtDec.match(/\b(2[0-3]|1\d|0?[89])\.(\d{4,7})/);
+    const mVnLon = txtDec.match(/\b(10[2-9]|110)\.(\d{4,7})/);
     if (mVnLat && mVnLon) {
-        // Nếu OCR dính ký hiệu ° thành chữ số thứ 7 (vd 20.8821530N -> 7 số thập phân), cắt giữ 6 số đầu chuẩn Timemark
         const latDec = mVnLat[2].length === 7 ? mVnLat[2].slice(0, 6) : mVnLat[2];
         const lonDec = mVnLon[2].length === 7 ? mVnLon[2].slice(0, 6) : mVnLon[2];
         const lat = parseFloat(`${mVnLat[1]}.${latDec}`);
@@ -5272,20 +5433,12 @@ function phanTichToaDoTuText(rawText) {
         }
     }
 
-    // Mẫu 2B: Thập phân tổng quát toàn cầu
-    let m = txt.match(/\b(-?\d{1,2}\.\d{4,7})\s*[°ºo0\*9]?\s*[NSns]?\s*[,;\|\s]+\s*(-?\d{1,3}\.\d{4,7})\b/);
-    if (!m) {
-        // Mẫu 2C: Dự phòng khi OCR làm rớt dấu chấm ở tọa độ Việt Nam (vd: 20882153 ... 105782435)
-        const mNoDotLat = txt.match(/\b(2[0-3]|1\d|0?[89])(\d{5,6})\b/);
-        const mNoDotLon = txt.match(/\b(10[2-9])(\d{5,6})\b/);
-        if (mNoDotLat && mNoDotLon) {
-            m = ["", `${mNoDotLat[1]}.${mNoDotLat[2]}`, `${mNoDotLon[1]}.${mNoDotLon[2]}`];
-        }
-    }
-    if (m) {
-        const lat = parseFloat(m[1]);
-        const lon = parseFloat(m[2]);
-        if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    // Mẫu 2B: Dự phòng khi OCR rớt dấu chấm ở Timemark (CHỈ chấp nhận khi đi liền cặp kèm °/N/E, không bắt nhầm Serial!)
+    const mNoDotPair = txtDec.match(/\b(2[0-3]|1\d)(\d{5,6})\s*[°º\*o0]?N[,;\s]+(10[2-9])(\d{5,6})\s*[°º\*o0]?E\b/i);
+    if (mNoDotPair) {
+        const lat = parseFloat(`${mNoDotPair[1]}.${mNoDotPair[2]}`);
+        const lon = parseFloat(`${mNoDotPair[3]}.${mNoDotPair[4]}`);
+        if (!isNaN(lat) && !isNaN(lon) && lat >= 8 && lat <= 24 && lon >= 102 && lon <= 110.5) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
         }
@@ -5689,6 +5842,7 @@ async function quetMotAnhTimemark(item, dictPdf) {
             if (canOcrGpsOrTime) {
                 const botBandH = Math.min(effectiveH, Math.floor(effectiveH * 0.26));
                 const botBandY = Math.max(0, effectiveH - botBandH);
+                const topTightH = Math.floor(effectiveH * 0.20); // Cắt gọn đúng 2 dòng đầu (Ngày giờ + Tọa độ), bỏ sạch địa chỉ & tem đỏ
                 const topBandH = Math.floor(effectiveH * 0.28);
                 const topRedPct = demTyLeVienDoTrenPhai(fullCanvas, w, effectiveH);
 
@@ -5696,15 +5850,15 @@ async function quetMotAnhTimemark(item, dictPdf) {
                 const gpsZones = [];
                 if (topRedPct >= 2.8) {
                     gpsZones.push(
-                        { label: "TrênPhải-viềnĐỏ", x: Math.floor(w * 0.20), y: 0, w: Math.floor(w * 0.80), h: topBandH, mode: "red_halo_core", targetW: 1200 },
-                        { label: "TrênPhải-sáng", x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "adaptive_bright_maxrgb", targetW: 1150 },
-                        { label: "Đáy-sáng", x: 0, y: botBandY, w: Math.floor(w * 0.96), h: botBandH, mode: "adaptive_bright_gray", targetW: 1150 },
-                        { label: "TrênPhải-tươngphản", x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "contrast", targetW: 1100 }
+                        { label: "TrênPhải-2dòng-viềnĐỏ", x: Math.floor(w * 0.20), y: 0, w: Math.floor(w * 0.80), h: topTightH, mode: "red_halo_core", targetW: 1300 },
+                        { label: "TrênPhải-rộng-viềnĐỏ", x: Math.floor(w * 0.20), y: 0, w: Math.floor(w * 0.80), h: topBandH, mode: "red_halo_core", targetW: 1200 },
+                        { label: "TrênPhải-sáng", x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: topTightH, mode: "adaptive_bright_maxrgb", targetW: 1200 },
+                        { label: "Đáy-sáng", x: 0, y: botBandY, w: Math.floor(w * 0.96), h: botBandH, mode: "adaptive_bright_gray", targetW: 1150 }
                     );
                 } else {
                     gpsZones.push(
                         { label: "Đáy-sáng", x: 0, y: botBandY, w: Math.floor(w * 0.96), h: botBandH, mode: "adaptive_bright_gray", targetW: 1150 },
-                        { label: "TrênPhải-viềnĐỏ", x: Math.floor(w * 0.20), y: 0, w: Math.floor(w * 0.80), h: topBandH, mode: "red_halo_core", targetW: 1200 },
+                        { label: "TrênPhải-2dòng-viềnĐỏ", x: Math.floor(w * 0.20), y: 0, w: Math.floor(w * 0.80), h: topTightH, mode: "red_halo_core", targetW: 1300 },
                         { label: "TrênPhải-sáng", x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "adaptive_bright_maxrgb", targetW: 1150 },
                         { label: "TrênTrái-sáng", x: 0, y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "adaptive_bright_maxrgb", targetW: 1050 },
                         { label: "Đáy-tươngphản", x: 0, y: botBandY, w: Math.floor(w * 0.96), h: botBandH, mode: "contrast", targetW: 1100 }
