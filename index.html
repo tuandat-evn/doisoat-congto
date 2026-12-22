@@ -4715,33 +4715,84 @@ function taiAnhVaoElement(url) {
 }
 
 function timViTriChanTrangEVN(ctx, w, h) {
-    // Dò 16% dưới cùng tìm dải nền trắng EVNHANOI (độ sáng trung bình > 235)
-    const startY = Math.floor(h * 0.84);
+    // Dò 20% dưới cùng tìm dải chân trang trắng EVNHANOI theo tỷ lệ pixel trắng >= 58%
+    // (không bị đánh lừa bởi ảnh đại diện và chữ đen nằm trong dải trắng)
+    const startY = Math.floor(h * 0.80);
     const bandH = h - startY;
-    if (bandH <= 4) return h;
+    const minBannerH = Math.max(10, Math.floor(h * 0.035));
+    if (bandH <= minBannerH) return h;
+
     const data = ctx.getImageData(0, startY, w, bandH).data;
+    const step = Math.max(1, Math.floor(w / 80));
     let footerStart = h;
-    let consecutiveWhite = 0;
+    let whiteRows = 0;
+
     for (let y = bandH - 1; y >= 0; y--) {
-        let sum = 0;
-        const step = Math.max(1, Math.floor(w / 60));
-        let cnt = 0;
+        let whiteCnt = 0;
+        let totalCnt = 0;
         for (let x = 0; x < w; x += step) {
             const idx = (y * w + x) * 4;
-            sum += (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
-            cnt++;
+            if (data[idx] > 235 && data[idx + 1] > 235 && data[idx + 2] > 235) whiteCnt++;
+            totalCnt++;
         }
-        const mean = sum / (cnt || 1);
-        if (mean > 232) {
-            consecutiveWhite++;
-            if (consecutiveWhite >= 3) footerStart = startY + y;
+        const whiteFrac = whiteCnt / (totalCnt || 1);
+        if (whiteFrac >= 0.58) {
+            whiteRows++;
+            footerStart = startY + y;
         } else {
-            if (consecutiveWhite >= Math.max(8, Math.floor(h * 0.03))) break;
-            consecutiveWhite = 0;
+            if (whiteRows >= minBannerH) break;
+            whiteRows = 0;
             footerStart = h;
         }
     }
-    return footerStart;
+    return whiteRows >= minBannerH ? footerStart : h;
+}
+
+// Bộ lọc tách chữ sáng cục bộ bằng Integral Image O(1)/pixel:
+// Chữ trắng/hồng nổi rõ trên MỌI nền (tối, xám, vàng kem hay sáng) mà không bị bệt đen nền!
+function apDungLocChuSangCucBo(imgData, cw, ch, useMaxRgb) {
+    const d = imgData.data;
+    const n = cw * ch;
+    const vals = new Float32Array(n);
+    const integ = new Float64Array((cw + 1) * (ch + 1));
+
+    for (let y = 0; y < ch; y++) {
+        let rowSum = 0;
+        const rowOff = y * cw;
+        const iRow = (y + 1) * (cw + 1);
+        const iPrev = y * (cw + 1);
+        for (let x = 0; x < cw; x++) {
+            const p = (rowOff + x) * 4;
+            const r = d[p], g = d[p + 1], b = d[p + 2];
+            const v = useMaxRgb ? Math.max(r, g, b) : (0.299 * r + 0.587 * g + 0.114 * b);
+            vals[rowOff + x] = v;
+            rowSum += v;
+            integ[iRow + x + 1] = integ[iPrev + x + 1] + rowSum;
+        }
+    }
+
+    const rad = Math.min(18, Math.max(9, Math.round(Math.min(cw, ch) * 0.05)));
+    for (let y = 0; y < ch; y++) {
+        const y0 = Math.max(0, y - rad);
+        const y1 = Math.min(ch - 1, y + rad);
+        const r0 = y0 * (cw + 1);
+        const r1 = (y1 + 1) * (cw + 1);
+        const rowOff = y * cw;
+        for (let x = 0; x < cw; x++) {
+            const x0 = Math.max(0, x - rad);
+            const x1 = Math.min(cw - 1, x + rad);
+            const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+            const sum = integ[r1 + x1 + 1] - integ[r0 + x1 + 1] - integ[r1 + x0] + integ[r0 + x0];
+            const localMean = sum / area;
+            const diff = vals[rowOff + x] - localMean;
+            // Điểm sáng hơn nền xung quanh > 10..32 -> chữ đen nét trên nền trắng tinh
+            let out = 255 - (diff - 10) * (255 / 24);
+            if (out < 0) out = 0;
+            else if (out > 255) out = 255;
+            const p = (rowOff + x) * 4;
+            d[p] = d[p + 1] = d[p + 2] = out | 0;
+        }
+    }
 }
 
 function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
@@ -4755,19 +4806,21 @@ function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, cw, ch);
 
-    if (mode === "white_text_invert" || mode === "bright_text_invert" || mode === "contrast" || mode === "invert_contrast") {
+    if (mode === "adaptive_bright_gray" || mode === "adaptive_bright_maxrgb") {
+        const imgData = ctx.getImageData(0, 0, cw, ch);
+        apDungLocChuSangCucBo(imgData, cw, ch, mode === "adaptive_bright_maxrgb");
+        ctx.putImageData(imgData, 0, 0);
+    } else if (mode === "white_text_invert" || mode === "bright_text_invert" || mode === "contrast" || mode === "invert_contrast") {
         const imgData = ctx.getImageData(0, 0, cw, ch);
         const d = imgData.data;
         for (let i = 0; i < d.length; i += 4) {
             const r = d[i], g = d[i + 1], b = d[i + 2];
             const gray = 0.299 * r + 0.587 * g + 0.114 * b;
             if (mode === "white_text_invert") {
-                // Chữ trắng trên nền tối Timemark -> chữ đen sắc nét trên nền trắng tinh
                 let v = 255 - gray;
                 v = v < 95 ? 0 : (v > 170 ? 255 : Math.round((v - 95) * (255 / 75)));
                 d[i] = d[i + 1] = d[i + 2] = v;
             } else if (mode === "bright_text_invert") {
-                // Bắt tốt cả chữ trắng lẫn chữ hồng viền đỏ (app GPS Map Camera / Timestamp Camera trên iPhone)
                 const bright = Math.max(r, g, b);
                 let v = 255 - bright;
                 v = v < 75 ? 0 : (v > 145 ? 255 : Math.round((v - 75) * (255 / 70)));
@@ -4786,9 +4839,18 @@ function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
     return c;
 }
 
-// 4. Bộ phân tích Tọa độ GPS (Thập phân + Độ-Phút-Giây DMS) & Thời gian (VN + Tiếng Anh + Zalo Epoch)
-function quyDoiDMSSangThapPhan(deg, min, sec, hemi) {
-    const d = parseFloat(deg), m = parseFloat(min), s = parseFloat(sec || "0");
+// 4. Bộ phân tích Tọa độ GPS (Thập phân + Độ-Phút-Giây DMS + Tách độc lập vùng VN chống nhiễu OCR)
+function quyDoiDMSSangThapPhan(deg, min, sec, hemi, isLon = false) {
+    let dStr = String(deg || "").trim();
+    // Xử lý lỗi OCR dính ký hiệu ° thành số 0 cuối độ (vd: 20° -> 200, 105° -> 1050)
+    if (!isLon && dStr.length === 3 && dStr.endsWith("0")) {
+        const cand = parseInt(dStr.slice(0, 2), 10);
+        if (cand >= 8 && cand <= 24) dStr = String(cand);
+    } else if (isLon && dStr.length === 4 && dStr.endsWith("0")) {
+        const cand = parseInt(dStr.slice(0, 3), 10);
+        if (cand >= 102 && cand <= 110) dStr = String(cand);
+    }
+    const d = parseFloat(dStr), m = parseFloat(min), s = parseFloat(sec || "0");
     if (isNaN(d) || isNaN(m) || isNaN(s) || m >= 60 || s >= 60) return null;
     let val = d + m / 60 + s / 3600;
     if (hemi && /^[SWsw]$/.test(hemi)) val = -val;
@@ -4799,18 +4861,21 @@ function phanTichToaDoTuText(rawText) {
     const res = { lat: "", lon: "" };
     if (!rawText) return res;
     let txt = String(rawText)
-        .replace(/[|]/g, "1")
+        .replace(/[|lI](?=\d)/g, "1")
+        .replace(/(\d)[|](?=\d)/g, "$11")
         .replace(/[Oo](?=\d)/g, "0")
         .replace(/[’‘`´]/g, "'")
         .replace(/[”“]/g, '"')
-        .replace(/(\d),(\d{4,7})/g, "$1.$2")
+        .replace(/(\d)\s*,\s*(\d{4,7})/g, "$1.$2")
+        .replace(/(\d)\s*\.\s*(\d{4,7})/g, "$1.$2")
         .replace(/\s+/g, " ");
 
-    // Mẫu 1A: Độ-Phút-Giây (DMS) kiểu N/S đứng trước (vd: N 20° 51' 52", E 105° 48' 36")
-    let mDms = txt.match(/\b([NSns])\s*(\d{1,2})\s*[°º\*o0]?\s*[\s'\-\.]?\s*(\d{1,2})\s*['\.\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|''|\s)?[,;\s]+([EWew])\s*(\d{2,3})\s*[°º\*o0]?\s*[\s'\-\.]?\s*(\d{1,2})\s*['\.\s]\s*(\d{1,2}(?:\.\d+)?)/);
-    if (mDms) {
-        const lat = quyDoiDMSSangThapPhan(mDms[2], mDms[3], mDms[4], mDms[1]);
-        const lon = quyDoiDMSSangThapPhan(mDms[6], mDms[7], mDms[8], mDms[5]);
+    // Mẫu 1A: Độ-Phút-Giây (DMS) tách độc lập N/S và E/W (chịu được cả xuống dòng, dấu phẩy mất, ° đọc thành 0/o/*)
+    const mLatDms1 = txt.match(/\b([NSns])\s*(\d{2,3})\s*[°º\*o]?\s*[\s'\-\.]?\s*([0-5]?\d)\s*['’\.,\s]+\s*([0-5]?\d(?:\.\d+)?)\s*(?:"|''|\b)/);
+    const mLonDms1 = txt.match(/\b([EWew])\s*(\d{3,4})\s*[°º\*o]?\s*[\s'\-\.]?\s*([0-5]?\d)\s*['’\.,\s]+\s*([0-5]?\d(?:\.\d+)?)\s*(?:"|''|\b)/);
+    if (mLatDms1 && mLonDms1) {
+        const lat = quyDoiDMSSangThapPhan(mLatDms1[2], mLatDms1[3], mLatDms1[4], mLatDms1[1], false);
+        const lon = quyDoiDMSSangThapPhan(mLonDms1[2], mLonDms1[3], mLonDms1[4], mLonDms1[1], true);
         if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
@@ -4819,10 +4884,11 @@ function phanTichToaDoTuText(rawText) {
     }
 
     // Mẫu 1B: Độ-Phút-Giây (DMS) kiểu N/E đứng sau (vd: 20° 51' 52" N, 105° 48' 36" E)
-    mDms = txt.match(/\b(\d{1,2})\s*[°º\*o]\s*(\d{1,2})\s*['\.]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|'')?\s*([NSns])[,;\s]+(\d{2,3})\s*[°º\*o]\s*(\d{1,2})\s*['\.]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|'')?\s*([EWew])/);
-    if (mDms) {
-        const lat = quyDoiDMSSangThapPhan(mDms[1], mDms[2], mDms[3], mDms[4]);
-        const lon = quyDoiDMSSangThapPhan(mDms[5], mDms[6], mDms[7], mDms[8]);
+    const mLatDms2 = txt.match(/\b(\d{2,3})\s*[°º\*o]\s*([0-5]?\d)\s*['\.,\s]+\s*([0-5]?\d(?:\.\d+)?)\s*(?:"|'')?\s*([NSns])\b/);
+    const mLonDms2 = txt.match(/\b(\d{3,4})\s*[°º\*o]\s*([0-5]?\d)\s*['\.,\s]+\s*([0-5]?\d(?:\.\d+)?)\s*(?:"|'')?\s*([EWew])\b/);
+    if (mLatDms2 && mLonDms2) {
+        const lat = quyDoiDMSSangThapPhan(mLatDms2[1], mLatDms2[2], mLatDms2[3], mLatDms2[4], false);
+        const lon = quyDoiDMSSangThapPhan(mLonDms2[1], mLonDms2[2], mLonDms2[3], mLonDms2[4], true);
         if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
@@ -4831,10 +4897,11 @@ function phanTichToaDoTuText(rawText) {
     }
 
     // Mẫu 1C: Độ + Phút thập phân (vd: N 20° 51.867', E 105° 48.600')
-    const mDm = txt.match(/\b([NSns])\s*(\d{1,2})\s*[°º\*o]?\s*(\d{1,2}\.\d{2,5})\s*'?[,;\s]+([EWew])\s*(\d{2,3})\s*[°º\*o]?\s*(\d{1,2}\.\d{2,5})/);
-    if (mDm) {
-        const lat = quyDoiDMSSangThapPhan(mDm[2], mDm[3], 0, mDm[1]);
-        const lon = quyDoiDMSSangThapPhan(mDm[5], mDm[6], 0, mDm[4]);
+    const mLatDm = txt.match(/\b([NSns])\s*(\d{2,3})\s*[°º\*o]?\s*([0-5]?\d\.\d{2,5})/);
+    const mLonDm = txt.match(/\b([EWew])\s*(\d{3,4})\s*[°º\*o]?\s*([0-5]?\d\.\d{2,5})/);
+    if (mLatDm && mLonDm) {
+        const lat = quyDoiDMSSangThapPhan(mLatDm[2], mLatDm[3], 0, mLatDm[1], false);
+        const lon = quyDoiDMSSangThapPhan(mLonDm[2], mLonDm[3], 0, mLonDm[1], true);
         if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
             res.lat = lat.toFixed(6);
             res.lon = lon.toFixed(6);
@@ -4842,16 +4909,30 @@ function phanTichToaDoTuText(rawText) {
         }
     }
 
-    // Mẫu 2: Thập phân chuẩn Timemark (vd: 20.882153°N, 105.782435°E)
-    let m = txt.match(/\b([1-2]?\d\.\d{3,7})[^0-9\-]{0,8}(1\d{2}\.\d{3,7})\b/);
-    if (!m) {
-        m = txt.match(/\b(-?\d{1,2}\.\d{4,7})\s*[°ºo0\*]?\s*[NSns]?\s*[,;\s]+\s*(-?\d{1,3}\.\d{4,7})\b/);
+    // Mẫu 2A: Tách độc lập Vĩ độ & Kinh độ thập phân vùng Việt Nam (chịu được mọi ký tự °N / 0N / xuống dòng ở giữa!)
+    const mVnLat = txt.match(/\b(2[0-3]|1\d|0?[89])\.(\d{4,7})/);
+    const mVnLon = txt.match(/\b(10[2-9]|110)\.(\d{4,7})/);
+    if (mVnLat && mVnLon) {
+        // Nếu OCR dính ký hiệu ° thành chữ số thứ 7 (vd 20.8821530N -> 7 số thập phân), cắt giữ 6 số đầu chuẩn Timemark
+        const latDec = mVnLat[2].length === 7 ? mVnLat[2].slice(0, 6) : mVnLat[2];
+        const lonDec = mVnLon[2].length === 7 ? mVnLon[2].slice(0, 6) : mVnLon[2];
+        const lat = parseFloat(`${mVnLat[1]}.${latDec}`);
+        const lon = parseFloat(`${mVnLon[1]}.${lonDec}`);
+        if (!isNaN(lat) && !isNaN(lon) && lat >= 8 && lat <= 24 && lon >= 102 && lon <= 110.5) {
+            res.lat = lat.toFixed(6);
+            res.lon = lon.toFixed(6);
+            return res;
+        }
     }
+
+    // Mẫu 2B: Thập phân tổng quát toàn cầu
+    let m = txt.match(/\b(-?\d{1,2}\.\d{4,7})\s*[°ºo0\*9]?\s*[NSns]?\s*[,;\|\s]+\s*(-?\d{1,3}\.\d{4,7})\b/);
     if (!m) {
-        // Dự phòng khi OCR làm rớt dấu chấm ở tọa độ Việt Nam
-        const mNoDot = txt.match(/\b(2[0-3]|1\d|0?[89])(\d{5,6})[^0-9]{1,8}(10[2-9])(\d{5,6})\b/);
-        if (mNoDot) {
-            m = [mNoDot[0], `${mNoDot[1]}.${mNoDot[2]}`, `${mNoDot[3]}.${mNoDot[4]}`];
+        // Mẫu 2C: Dự phòng khi OCR làm rớt dấu chấm ở tọa độ Việt Nam (vd: 20882153 ... 105782435)
+        const mNoDotLat = txt.match(/\b(2[0-3]|1\d|0?[89])(\d{5,6})\b/);
+        const mNoDotLon = txt.match(/\b(10[2-9])(\d{5,6})\b/);
+        if (mNoDotLat && mNoDotLon) {
+            m = ["", `${mNoDotLat[1]}.${mNoDotLat[2]}`, `${mNoDotLon[1]}.${mNoDotLon[2]}`];
         }
     }
     if (m) {
@@ -5258,26 +5339,44 @@ async function quetMotAnhTimemark(item, dictPdf) {
             const worker = await layTesseractWorker();
 
             if (canOcrGpsOrTime) {
+                const botBandH = Math.min(effectiveH, Math.floor(effectiveH * 0.26));
+                const botBandY = Math.max(0, effectiveH - botBandH);
+                const topBandH = Math.floor(effectiveH * 0.30);
+
+                // Các vùng ưu tiên: dùng bộ lọc chữ sáng cục bộ (Adaptive Top-Hat) nên sạch tinh cả trên nền vàng kem lẫn nền tối
                 const gpsZones = [
-                    // 1. Góc dưới trái (Timemark chuẩn)
-                    { x: 0, y: Math.max(0, effectiveH - Math.floor(h * 0.20)), w: Math.floor(w * 0.76), h: Math.min(effectiveH, Math.floor(h * 0.20)), mode: "white_text_invert" },
-                    // 2. Góc trên phải (App GPS Map Camera / Timestamp Camera trên iPhone - chữ trắng/hồng viền đỏ)
-                    { x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: Math.floor(effectiveH * 0.42), mode: "bright_text_invert" },
-                    // 3. Góc dưới phải (Dự phòng cho các app GPS khác)
-                    { x: Math.floor(w * 0.22), y: Math.max(0, effectiveH - Math.floor(h * 0.24)), w: Math.floor(w * 0.78), h: Math.min(effectiveH, Math.floor(h * 0.24)), mode: "bright_text_invert" }
+                    // 1. Dải đáy ảnh ngay trên chân trang EVNHANOI (bắt trọn Timemark dưới-trái, dưới-phải & GPS Map Camera)
+                    { label: "Đáy-sáng", x: 0, y: botBandY, w: Math.floor(w * 0.96), h: botBandH, mode: "adaptive_bright_gray", targetW: 1150 },
+                    // 2. Góc trên phải (App GPS Camera iPhone: chữ trắng/hồng viền đỏ, DMS + ngày tiếng Anh)
+                    { label: "TrênPhải-sáng", x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "adaptive_bright_maxrgb", targetW: 1150 },
+                    // 3. Góc trên trái (Dự phòng Timestamp Camera để góc trên trái)
+                    { label: "TrênTrái-sáng", x: 0, y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "adaptive_bright_maxrgb", targetW: 1050 },
+                    // 4. Dự phòng chữ đậm/chữ tối trên nền sáng ở đáy ảnh
+                    { label: "Đáy-tươngphản", x: 0, y: botBandY, w: Math.floor(w * 0.96), h: botBandH, mode: "contrast", targetW: 1100 },
+                    // 5. Dự phòng tương phản thường ở góc trên phải (trường hợp nền sau quá sáng làm chữ đỏ tối hơn nền)
+                    { label: "TrênPhải-tươngphản", x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: topBandH, mode: "contrast", targetW: 1100 }
                 ];
 
+                const debugSnippets = [];
                 for (const z of gpsZones) {
                     if (z.w < 20 || z.h < 20) continue;
-                    const sc = Math.min(3.2, Math.max(1.8, 950 / Math.max(1, z.w)));
+                    // Nếu đã có đủ cả GPS và Giờ -> dừng ngay không quét thêm cho nhanh
+                    if (item.ocrLat && item.ocrLon && item.ocrTime) break;
+                    // Nếu đã có GPS nhưng chỉ thiếu Giờ, bỏ qua các lượt dự phòng số 4-5 để giữ tốc độ nhanh
+                    if (item.ocrLat && item.ocrLon && z.mode === "contrast") break;
+
+                    const sc = Math.min(3.2, Math.max(1.8, (z.targetW || 1050) / Math.max(1, z.w)));
                     const cGps = taoCanvasCatVaXuLy(fullCanvas, z.x, z.y, z.w, z.h, sc, z.mode);
                     const { data: gOcr } = await worker.recognize(cGps);
-                    const gps = phanTichToaDoTuText(gOcr.text);
-                    const tmDt = phanTichThoiGianTimemark(gOcr.text, false);
+                    const txtRaw = String(gOcr.text || "").replace(/\s+/g, " ").trim();
+                    if (txtRaw) debugSnippets.push(`[${z.label}] ${txtRaw.slice(0, 100)}`);
+
+                    const gps = phanTichToaDoTuText(txtRaw);
+                    const tmDt = phanTichThoiGianTimemark(txtRaw, false);
                     if (!item.ocrLat && gps.lat) { item.ocrLat = gps.lat; item.ocrLon = gps.lon; }
                     if (!item.ocrTime && tmDt.timeStr) { item.ocrTime = tmDt.timeStr; item.ocrTimeMs = tmDt.timeMs; }
-                    if (item.ocrLat && item.ocrLon && item.ocrTime) break;
                 }
+                item.ocrGpsDebug = debugSnippets.slice(0, 2).join(" | ");
             }
 
             // TẦNG 2B: OCR mặt công tơ theo vùng tập trung (dừng ngay khi chốt được Serial khớp chính xác với PDF)
@@ -5733,7 +5832,7 @@ function renderBangAnhTimemark() {
             <td><img class="tm-thumb" src="${it.thumbUrl}" alt="thumb" onclick="moXemAnhLon('${it.id}')" title="Bấm phóng to ảnh" /></td>
             <td>
                 <div style="font-weight:700; color:#0f172a; word-break:break-all; max-width:210px;">${escapeAttrHtml(it.file.name)}</div>
-                <div style="font-size:11px; color:#475569; margin-top:2px;">🕒 ${it.trustedTimeStr ? `${it.trustedTimeStr} (${it.trustedTimeSource})` : (it.timeStr ? `${it.timeStr} (tên file)` : "Không rõ giờ")} · 📍 ${gpsSrc}</div>
+                <div style="font-size:11px; color:#475569; margin-top:2px;" title="${escapeAttrHtml(it.ocrGpsDebug || "")}">🕒 ${it.trustedTimeStr ? `${it.trustedTimeStr} (${it.trustedTimeSource})` : (it.timeStr ? `${it.timeStr} (tên file)` : "Không rõ giờ")} · 📍 ${gpsSrc}</div>
             </td>
             <td style="text-align:center;">
                 <div>${serDisp}</div>
