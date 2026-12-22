@@ -4755,22 +4755,29 @@ function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, cw, ch);
 
-    if (mode === "white_text_invert" || mode === "contrast" || mode === "invert_contrast") {
+    if (mode === "white_text_invert" || mode === "bright_text_invert" || mode === "contrast" || mode === "invert_contrast") {
         const imgData = ctx.getImageData(0, 0, cw, ch);
         const d = imgData.data;
         for (let i = 0; i < d.length; i += 4) {
-            let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const gray = 0.299 * r + 0.587 * g + 0.114 * b;
             if (mode === "white_text_invert") {
                 // Chữ trắng trên nền tối Timemark -> chữ đen sắc nét trên nền trắng tinh
                 let v = 255 - gray;
                 v = v < 95 ? 0 : (v > 170 ? 255 : Math.round((v - 95) * (255 / 75)));
                 d[i] = d[i + 1] = d[i + 2] = v;
+            } else if (mode === "bright_text_invert") {
+                // Bắt tốt cả chữ trắng lẫn chữ hồng viền đỏ (app GPS Map Camera / Timestamp Camera trên iPhone)
+                const bright = Math.max(r, g, b);
+                let v = 255 - bright;
+                v = v < 75 ? 0 : (v > 145 ? 255 : Math.round((v - 75) * (255 / 70)));
+                d[i] = d[i + 1] = d[i + 2] = v;
             } else if (mode === "contrast") {
-                let v = Math.min(255, Math.max(0, Math.round((gray - 128) * 1.65 + 128)));
+                let v = Math.min(255, Math.max(0, Math.round((gray - 128) * 1.85 + 128)));
                 d[i] = d[i + 1] = d[i + 2] = v;
             } else if (mode === "invert_contrast") {
                 let inv = 255 - gray;
-                let v = Math.min(255, Math.max(0, Math.round((inv - 128) * 1.75 + 128)));
+                let v = Math.min(255, Math.max(0, Math.round((inv - 128) * 1.85 + 128)));
                 d[i] = d[i + 1] = d[i + 2] = v;
             }
         }
@@ -4779,24 +4786,69 @@ function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
     return c;
 }
 
-// 4. Bộ phân tích Tọa độ GPS & Thời gian từ text OCR vùng Timemark
+// 4. Bộ phân tích Tọa độ GPS (Thập phân + Độ-Phút-Giây DMS) & Thời gian (VN + Tiếng Anh + Zalo Epoch)
+function quyDoiDMSSangThapPhan(deg, min, sec, hemi) {
+    const d = parseFloat(deg), m = parseFloat(min), s = parseFloat(sec || "0");
+    if (isNaN(d) || isNaN(m) || isNaN(s) || m >= 60 || s >= 60) return null;
+    let val = d + m / 60 + s / 3600;
+    if (hemi && /^[SWsw]$/.test(hemi)) val = -val;
+    return val;
+}
+
 function phanTichToaDoTuText(rawText) {
     const res = { lat: "", lon: "" };
     if (!rawText) return res;
     let txt = String(rawText)
         .replace(/[|]/g, "1")
         .replace(/[Oo](?=\d)/g, "0")
+        .replace(/[’‘`´]/g, "'")
+        .replace(/[”“]/g, '"')
         .replace(/(\d),(\d{4,7})/g, "$1.$2")
         .replace(/\s+/g, " ");
 
-    // Mẫu 1: Có dấu chấm thập phân rõ ràng (vd: 20.882153°N, 105.782435°E)
+    // Mẫu 1A: Độ-Phút-Giây (DMS) kiểu N/S đứng trước (vd: N 20° 51' 52", E 105° 48' 36")
+    let mDms = txt.match(/\b([NSns])\s*(\d{1,2})\s*[°º\*o0]?\s*[\s'\-\.]?\s*(\d{1,2})\s*['\.\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|''|\s)?[,;\s]+([EWew])\s*(\d{2,3})\s*[°º\*o0]?\s*[\s'\-\.]?\s*(\d{1,2})\s*['\.\s]\s*(\d{1,2}(?:\.\d+)?)/);
+    if (mDms) {
+        const lat = quyDoiDMSSangThapPhan(mDms[2], mDms[3], mDms[4], mDms[1]);
+        const lon = quyDoiDMSSangThapPhan(mDms[6], mDms[7], mDms[8], mDms[5]);
+        if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+            res.lat = lat.toFixed(6);
+            res.lon = lon.toFixed(6);
+            return res;
+        }
+    }
+
+    // Mẫu 1B: Độ-Phút-Giây (DMS) kiểu N/E đứng sau (vd: 20° 51' 52" N, 105° 48' 36" E)
+    mDms = txt.match(/\b(\d{1,2})\s*[°º\*o]\s*(\d{1,2})\s*['\.]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|'')?\s*([NSns])[,;\s]+(\d{2,3})\s*[°º\*o]\s*(\d{1,2})\s*['\.]\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|'')?\s*([EWew])/);
+    if (mDms) {
+        const lat = quyDoiDMSSangThapPhan(mDms[1], mDms[2], mDms[3], mDms[4]);
+        const lon = quyDoiDMSSangThapPhan(mDms[5], mDms[6], mDms[7], mDms[8]);
+        if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+            res.lat = lat.toFixed(6);
+            res.lon = lon.toFixed(6);
+            return res;
+        }
+    }
+
+    // Mẫu 1C: Độ + Phút thập phân (vd: N 20° 51.867', E 105° 48.600')
+    const mDm = txt.match(/\b([NSns])\s*(\d{1,2})\s*[°º\*o]?\s*(\d{1,2}\.\d{2,5})\s*'?[,;\s]+([EWew])\s*(\d{2,3})\s*[°º\*o]?\s*(\d{1,2}\.\d{2,5})/);
+    if (mDm) {
+        const lat = quyDoiDMSSangThapPhan(mDm[2], mDm[3], 0, mDm[1]);
+        const lon = quyDoiDMSSangThapPhan(mDm[5], mDm[6], 0, mDm[4]);
+        if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+            res.lat = lat.toFixed(6);
+            res.lon = lon.toFixed(6);
+            return res;
+        }
+    }
+
+    // Mẫu 2: Thập phân chuẩn Timemark (vd: 20.882153°N, 105.782435°E)
     let m = txt.match(/\b([1-2]?\d\.\d{3,7})[^0-9\-]{0,8}(1\d{2}\.\d{3,7})\b/);
     if (!m) {
-        // Mẫu tổng quát toàn cầu: lat (1-2 số + . + 4-7 số) và lon (2-3 số + . + 4-7 số)
         m = txt.match(/\b(-?\d{1,2}\.\d{4,7})\s*[°ºo0\*]?\s*[NSns]?\s*[,;\s]+\s*(-?\d{1,3}\.\d{4,7})\b/);
     }
     if (!m) {
-        // Mẫu dự phòng khi OCR làm rớt dấu chấm ở tọa độ Việt Nam (vd: 20882153 ... 105782435)
+        // Dự phòng khi OCR làm rớt dấu chấm ở tọa độ Việt Nam
         const mNoDot = txt.match(/\b(2[0-3]|1\d|0?[89])(\d{5,6})[^0-9]{1,8}(10[2-9])(\d{5,6})\b/);
         if (mNoDot) {
             m = [mNoDot[0], `${mNoDot[1]}.${mNoDot[2]}`, `${mNoDot[3]}.${mNoDot[4]}`];
@@ -4813,22 +4865,57 @@ function phanTichToaDoTuText(rawText) {
     return res;
 }
 
-function phanTichThoiGianTimemark(rawText) {
+function phanTichThoiGianTimemark(rawText, allowZaloEpoch = false) {
     const res = { timeStr: "", timeMs: null };
     if (!rawText) return res;
     const txt = String(rawText).replace(/\s+/g, " ");
-    // Dạng chuẩn Timemark VN: 22/12/2026 10:29 hoặc 22-12-2026 10:29:15
-    let m = txt.match(/\b([0-3]?\d)[\/\-\.]([01]?\d)[\/\-\.](20\d{2})\s+([0-2]?\d)[:\.]([0-5]\d)(?:[:\.]([0-5]\d))?/);
+
+    // Mẫu 1: Chuẩn Timemark VN: 22/12/2026 10:29 hoặc 22-12-2026 10:29:15
+    let m = txt.match(/\b([0-3]?\d)[\/\-\.]([01]?\d)[\/\-\.](20\d{2})\s+(?:at\s+)?([0-2]?\d)[:\.]([0-5]\d)(?:[:\.]([0-5]\d))?(?:\s*(AM|PM))?/i);
     if (m) {
         const dy = parseInt(m[1], 10), mo = parseInt(m[2], 10), yr = parseInt(m[3], 10);
-        const hr = parseInt(m[4], 10), mn = parseInt(m[5], 10), sc = parseInt(m[6] || "0", 10);
+        let hr = parseInt(m[4], 10), mn = parseInt(m[5], 10), sc = parseInt(m[6] || "0", 10);
+        const ap = (m[7] || "").toUpperCase();
+        if (ap === "PM" && hr < 12) hr += 12;
+        if (ap === "AM" && hr === 12) hr = 0;
         if (dy >= 1 && dy <= 31 && mo >= 1 && mo <= 12 && hr <= 23 && mn <= 59) {
             res.timeStr = `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr} ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
             res.timeMs = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
             return res;
         }
     }
-    // Dạng tên file Timemark: Timemark_20261222_102915 hoặc 2026-12-22_10-29-15
+
+    // Mẫu 2: Chuẩn Tiếng Anh trên iPhone GPS Camera (vd: 22 Dec 2026 at 16:46:25 hoặc Dec 22, 2026 16:46:25)
+    const monthMap = {
+        jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+        jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12
+    };
+    const txtEn = txt.replace(/\b0ec\b/gi, "Dec").replace(/\b0ct\b/gi, "Oct");
+    let mEn = txtEn.match(/\b([0-3]?\d)\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[,\s]+(20\d{2})(?:[\s,]*(?:at|@)?\s*([0-2]?\d)[:\.]([0-5]\d)(?:[:\.]([0-5]\d))?(?:\s*(AM|PM))?)?/i);
+    if (!mEn) {
+        const mEn2 = txtEn.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+([0-3]?\d)[,\s]+(20\d{2})(?:[\s,]*(?:at|@)?\s*([0-2]?\d)[:\.]([0-5]\d)(?:[:\.]([0-5]\d))?(?:\s*(AM|PM))?)?/i);
+        if (mEn2) mEn = [mEn2[0], mEn2[2], mEn2[1], mEn2[3], mEn2[4], mEn2[5], mEn2[6], mEn2[7]];
+    }
+    if (mEn) {
+        const dy = parseInt(mEn[1], 10);
+        const mo = monthMap[String(mEn[2] || "").toLowerCase().slice(0, 3)] || 0;
+        const yr = parseInt(mEn[3], 10);
+        let hr = mEn[4] !== undefined ? parseInt(mEn[4], 10) : 0;
+        const mn = mEn[5] !== undefined ? parseInt(mEn[5], 10) : 0;
+        const sc = mEn[6] !== undefined ? parseInt(mEn[6], 10) : 0;
+        const ap = (mEn[7] || "").toUpperCase();
+        if (ap === "PM" && hr < 12) hr += 12;
+        if (ap === "AM" && hr === 12) hr = 0;
+        if (dy >= 1 && dy <= 31 && mo >= 1 && mo <= 12 && hr <= 23 && mn <= 59) {
+            res.timeStr = mEn[4] !== undefined
+                ? `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr} ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`
+                : `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr}`;
+            res.timeMs = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
+            return res;
+        }
+    }
+
+    // Mẫu 3: Dạng tên file Timemark: Timemark_20261222_102915 hoặc 2026-12-22_10-29-15
     m = txt.match(/(20\d{2})[\-_]?([01]\d)[\-_]?([0-3]\d)[\s_\-T]([0-2]\d)[\-_:]?([0-5]\d)(?:[\-_:]?([0-5]\d))?/);
     if (m) {
         const yr = parseInt(m[1], 10), mo = parseInt(m[2], 10), dy = parseInt(m[3], 10);
@@ -4836,6 +4923,23 @@ function phanTichThoiGianTimemark(rawText) {
         if (dy >= 1 && dy <= 31 && mo >= 1 && mo <= 12 && hr <= 23 && mn <= 59) {
             res.timeStr = `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr} ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
             res.timeMs = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
+            return res;
+        }
+    }
+
+    // Mẫu 4 (Chỉ dùng cho tên file Zalo): Đầu tên file 13 chữ số Epoch ms (vd: 1797932799574_...jpg -> giờ VN UTC+7)
+    if (allowZaloEpoch) {
+        const mEp = txt.match(/^(\d{13})(?:_|$)/);
+        if (mEp) {
+            const epMs = Number(mEp[1]);
+            // Hợp lệ trong khoảng 2024..2035
+            if (epMs >= 1704067200000 && epMs <= 2082758400000) {
+                // Cộng 7 tiếng để khớp hệ giờ địa phương VN của Date.UTC đang dùng cho PDF
+                const vnMs = epMs + 7 * 3600 * 1000;
+                const d = new Date(vnMs);
+                res.timeStr = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+                res.timeMs = vnMs;
+            }
         }
     }
     return res;
@@ -4850,17 +4954,18 @@ function parsePdfDateTimeMs(str) {
 }
 
 // 5. Quét mã vạch 2 lớp: Native BarcodeDetector -> Dự phòng ZXing-JS
-async function quetMaVachTrenCanvas(fullCanvas, meterCanvas, meterCanvas2x) {
+async function quetMaVachTrenCanvas(canvases) {
     const hits = [];
     const pushVal = (v) => {
         const clean = String(v || "").replace(/[^0-9]/g, "");
-        if (clean.length >= 6 && !hits.includes(clean)) hits.push(clean);
+        if (clean.length >= 6 && !METER_NOISE_NUMS.has(clean) && !hits.includes(clean)) hits.push(clean);
     };
 
     if (typeof window.BarcodeDetector === "function") {
         try {
             const det = new window.BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "itf", "codabar", "code_93"] });
-            for (const c of [fullCanvas, meterCanvas, meterCanvas2x]) {
+            for (const c of canvases) {
+                if (!c) continue;
                 try {
                     const res = await det.detect(c);
                     if (Array.isArray(res)) res.forEach(b => pushVal(b.rawValue));
@@ -4875,7 +4980,8 @@ async function quetMaVachTrenCanvas(fullCanvas, meterCanvas, meterCanvas2x) {
     if (okZx) {
         try {
             const reader = new window.ZXing.BrowserMultiFormatReader();
-            for (const c of [meterCanvas, meterCanvas2x]) {
+            for (const c of canvases) {
+                if (!c) continue;
                 try {
                     const res = reader.decodeFromCanvas(c);
                     if (res && res.getText) pushVal(res.getText());
@@ -4886,6 +4992,13 @@ async function quetMaVachTrenCanvas(fullCanvas, meterCanvas, meterCanvas2x) {
     }
     return hits;
 }
+
+// Danh sách các dãy số cố định trên tem/vỏ công tơ (IEC, PDM, điện áp) -> loại bỏ để không nhận nhầm làm Serial
+const METER_NOISE_NUMS = new Set([
+    "19942015", "6205321", "6205323", "6205211", "6205221",
+    "6205311", "6205322", "23040050", "22038050", "3230400", "3220380",
+    "0792017", "0782017", "1994201", "620532"
+]);
 
 // 6. Xây dựng từ điển PDF ưu tiên file SAU cài để ghép ảnh siêu chính xác
 function xayDungTuDienPdfSau() {
@@ -4962,17 +5075,24 @@ function khoangCachLevenshtein(a, b) {
     return prev[n];
 }
 
-function timUngVienPdfTuChuoiSo(digitStrings, dictPdf) {
+function timUngVienPdfTuChuoiSo(digitStrings, dictPdf, itemTimeMs = null) {
     if (!digitStrings || !digitStrings.length || !dictPdf.list.length) return null;
 
     // 1. Khớp chính xác (Exact match hoặc chứa nhau trên >= 8 số cuối)
     for (const raw of digitStrings) {
         const s = String(raw || "").replace(/\D/g, "");
-        if (s.length < 7) continue;
+        if (s.length < 7 || METER_NOISE_NUMS.has(s)) continue;
         const sNoZero = s.replace(/^0+/, "");
         const keys = [s, sNoZero];
         if (s.length >= 8) keys.push(s.slice(-8));
         if (s.length >= 10) keys.push(s.slice(-10));
+        // Nếu chuỗi số dài bị dính thêm 1-2 ký tự ở cuối/đầu, quét thêm cửa sổ trượt 8 số
+        if (s.length > 8 && s.length <= 18) {
+            for (let off = 0; off <= s.length - 8; off++) {
+                const sub = s.slice(off, off + 8);
+                if (!keys.includes(sub)) keys.push(sub);
+            }
+        }
         for (const k of keys) {
             const hit = dictPdf.exactMap.get(k);
             if (hit && hit.length > 0) {
@@ -4981,36 +5101,51 @@ function timUngVienPdfTuChuoiSo(digitStrings, dictPdf) {
         }
     }
 
-    // 2. Khớp gần đúng (lệch tối đa 1 chữ số trên 8 số cuối — xử lý khi OCR nhầm 1 số do lóa kính)
+    const sauCands = dictPdf.list.filter(c => c.isSau && c.last8 && c.last8.length >= 8);
+    const pool = sauCands.length > 0 ? sauCands : dictPdf.list.filter(c => c.last8 && c.last8.length >= 8);
+
+    // 2. Khớp chuỗi con 6-7 số liên tiếp (trường hợp OCR bị rớt 1-2 số đầu/cuối) nếu duy nhất 1 công tơ
+    for (const raw of digitStrings) {
+        const s = String(raw || "").replace(/\D/g, "");
+        if (s.length < 6 || s.length > 16 || METER_NOISE_NUMS.has(s)) continue;
+        const subHits = pool.filter(c => c.last8.includes(s) || (c.maDai && s.length >= 7 && c.maDai.includes(s)));
+        if (subHits.length === 1) {
+            return { pdfIdx: subHits[0].pdfIdx, exact: false, matchedDigits: s, note: "khớp 6-7 số" };
+        }
+    }
+
+    // 3. Khớp gần đúng (lệch 1 chữ số trên 8 số cuối; hoặc lệch 2 chữ số nếu đồng thời sát giờ chụp ±20 phút)
     let bestCand = null;
     let secondBestDist = 99;
     let bestDist = 99;
     let bestDigits = "";
 
-    const sauCands = dictPdf.list.filter(c => c.isSau && c.last8 && c.last8.length >= 8);
-    const pool = sauCands.length > 0 ? sauCands : dictPdf.list.filter(c => c.last8 && c.last8.length >= 8);
-
     for (const raw of digitStrings) {
         const s = String(raw || "").replace(/\D/g, "");
-        if (s.length < 8) continue;
-        const sub8 = s.slice(-8);
-        for (const c of pool) {
-            const dist = khoangCachLevenshtein(sub8, c.last8);
-            if (dist <= 1) {
-                if (dist < bestDist) {
-                    secondBestDist = bestDist;
-                    bestDist = dist;
-                    bestCand = c;
-                    bestDigits = sub8;
-                } else if (bestCand && c.pdfIdx !== bestCand.pdfIdx && dist <= secondBestDist) {
-                    secondBestDist = dist;
+        if (s.length < 7 || s.length > 18 || METER_NOISE_NUMS.has(s)) continue;
+        const chunks = s.length >= 8 ? [s.slice(-8), s.slice(0, 8)] : [s];
+        for (const sub of chunks) {
+            for (const c of pool) {
+                const dist = khoangCachLevenshtein(sub, c.last8);
+                const nearTime = Boolean(itemTimeMs && c.timeMs && Math.abs(itemTimeMs - c.timeMs) <= 20 * 60000);
+                const maxAllowed = nearTime ? 2 : 1;
+                if (dist <= maxAllowed) {
+                    const effDist = nearTime ? (dist - 0.4) : dist;
+                    if (effDist < bestDist) {
+                        secondBestDist = bestDist;
+                        bestDist = effDist;
+                        bestCand = c;
+                        bestDigits = sub;
+                    } else if (bestCand && c.pdfIdx !== bestCand.pdfIdx && effDist <= secondBestDist) {
+                        secondBestDist = effDist;
+                    }
                 }
             }
         }
     }
 
-    if (bestCand && bestDist === 1 && secondBestDist > 1) {
-        return { pdfIdx: bestCand.pdfIdx, exact: false, matchedDigits: bestDigits };
+    if (bestCand && bestDist < 2 && secondBestDist - bestDist >= 0.5) {
+        return { pdfIdx: bestCand.pdfIdx, exact: false, matchedDigits: bestDigits, note: "lệch 1-2 số" };
     }
     return null;
 }
@@ -5019,23 +5154,32 @@ function rutTrichChuoiSoTuOcr(text) {
     if (!text) return [];
     // Sửa các ký tự OCR hay nhìn nhầm trong chuỗi số công tơ
     const cleaned = String(text)
-        .replace(/(\d)[Oo](\d)/g, "$10$2")
+        .replace(/(\d)[OoQq](\d)/g, "$10$2")
         .replace(/(\d)[Il|](\d)/g, "$11$2")
-        .replace(/(\d)[Ss](\d)/g, "$15$2");
-    const rawMatches = cleaned.match(/\d[\d\s\-]{5,18}\d/g) || [];
+        .replace(/(\d)[Ss](\d)/g, "$15$2")
+        .replace(/(\d)[Bb](\d)/g, "$18$2")
+        .replace(/(\d)[Zz](\d)/g, "$12$2");
+    const rawMatches = cleaned.match(/\d[\d\s\-\.]{5,20}\d/g) || [];
     const out = [];
     for (const m of rawMatches) {
-        const d = m.replace(/\D/g, "");
-        // Bỏ qua SĐT 10 số bắt đầu 09/08/03/07/05 hoặc chuỗi ngày ddMMyyyy
-        if (d.length < 7 || d.length > 18) continue;
-        if (d.length === 10 && /^0[35789]/.test(d)) continue;
-        if (d.length === 8 && /^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])20\d{2}$/.test(d)) continue;
-        if (!out.includes(d)) out.push(d);
+        // Không nối số có dấu chấm thập phân (tọa độ GPS) thành Serial
+        if (/\d\.\d{4,}/.test(m)) continue;
+        // Tách theo khoảng trắng lớn nếu là 2 số riêng biệt (trừ nhóm mã 15 số)
+        const parts = m.split(/\s{2,}/);
+        for (const p of parts) {
+            const d = p.replace(/\D/g, "");
+            if (d.length < 6 || d.length > 18) continue;
+            if (METER_NOISE_NUMS.has(d)) continue;
+            // Bỏ qua SĐT 10 số bắt đầu 09/08/03/07/05 hoặc chuỗi ngày ddMMyyyy
+            if (d.length === 10 && /^0[35789]/.test(d)) continue;
+            if (d.length === 8 && /^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])20\d{2}$/.test(d)) continue;
+            if (!out.includes(d)) out.push(d);
+        }
     }
     return out;
 }
 
-// 7. Quét 1 ảnh Timemark theo kiến trúc 3 tầng (EXIF -> Barcode -> Crop Timemark OCR -> Meter Face OCR)
+// 7. Quét 1 ảnh theo kiến trúc đa app (Timemark + iPhone GPS Camera) & đa vùng tập trung
 async function quetMotAnhTimemark(item, dictPdf) {
     const arrBuf = await item.file.arrayBuffer();
     const exif = docExifJpeg(arrBuf);
@@ -5044,79 +5188,132 @@ async function quetMotAnhTimemark(item, dictPdf) {
     item.exifTime = exif.timeStr;
     item.exifTimeMs = exif.timeMs;
 
-    // Kiểm tra nhanh tên file ảnh xem đã chứa Serial khớp PDF chưa
-    const fnDigits = (item.file.name.replace(/\.[^.]+$/, "").match(/\d{7,}/g) || [])
-        .filter(d => !(d.length === 8 && /^(20\d{6}|[0-3]\d[01]\d20\d{2})$/.test(d)));
+    // Lọc bỏ các chuỗi số ID / Epoch Zalo (13 số bắt đầu 17... hoặc >=18 số) để không nhiễu filenameDigits
+    const fnBase = item.file.name.replace(/\.[^.]+$/, "");
+    const fnDigits = (fnBase.match(/\d{7,}/g) || [])
+        .filter(d => {
+            if (d.length === 8 && /^(20\d{6}|[0-3]\d[01]\d20\d{2})$/.test(d)) return false;
+            if (d.length === 13 && /^1[6789]\d{11}$/.test(d)) return false; // Zalo epoch ms
+            if (d.length >= 18) return false; // Zalo message/user ID
+            return !METER_NOISE_NUMS.has(d);
+        });
     item.filenameDigits = fnDigits;
 
-    // Giờ từ tên file Timemark (nếu EXIF bị mất)
-    const fnTime = phanTichThoiGianTimemark(item.file.name);
+    // Giờ từ tên file Timemark hoặc Zalo Epoch ms (chỉ dùng dự phòng gợi ý ghép PDF, không dùng soi găm hàng)
+    const fnTime = phanTichThoiGianTimemark(fnBase, true);
 
     const img = await taiAnhVaoElement(item.thumbUrl);
     const w = img.naturalWidth || img.width;
     const h = img.naturalHeight || img.height;
+    const footerY = timViTriChanTrangEVN(
+        (() => {
+            const cTmp = document.createElement("canvas");
+            cTmp.width = w; cTmp.height = h;
+            const xTmp = cTmp.getContext("2d", { willReadFrequently: true });
+            xTmp.drawImage(img, 0, 0, w, h);
+            item.__fullCanvas = cTmp;
+            return xTmp;
+        })(), w, h
+    );
+    const fullCanvas = item.__fullCanvas;
+    delete item.__fullCanvas;
+    const effectiveH = footerY; // Đáy ảnh thực (loại bỏ dải trắng EVNHANOI nếu có)
 
-    const fullCanvas = document.createElement("canvas");
-    fullCanvas.width = w;
-    fullCanvas.height = h;
-    const fullCtx = fullCanvas.getContext("2d", { willReadFrequently: true });
-    fullCtx.drawImage(img, 0, 0, w, h);
+    // Mở rộng vùng mặt công tơ từ 16% -> 94% chiều cao thực (trị dứt điểm ảnh vuông/4:3 có No. nằm sát đáy)
+    const mX = Math.floor(w * 0.02);
+    const mY = Math.floor(effectiveH * 0.16);
+    const mW = Math.floor(w * 0.96);
+    const mH = Math.max(20, Math.floor(effectiveH * 0.78));
 
-    // Vùng mặt công tơ (20% -> 78% chiều cao) để quét mã vạch & OCR Serial
-    const mX = Math.floor(w * 0.04);
-    const mY = Math.floor(h * 0.20);
-    const mW = Math.floor(w * 0.92);
-    const mH = Math.floor(h * 0.58);
-    const meterScale = Math.min(2.5, Math.max(1.2, 1050 / Math.max(1, mW)));
+    // Hai vùng tập trung phóng nét cao cho Barcode & OCR Serial:
+    // - Vùng A (Nửa dưới-trái): Vinasino VSE3T / VSE1T ("No. 20114275" & "582202020114275")
+    const aX = Math.floor(w * 0.03), aY = Math.floor(effectiveH * 0.48);
+    const aW = Math.floor(w * 0.68), aH = Math.max(20, Math.floor(effectiveH * 0.46));
+    const aScale = Math.min(3.2, Math.max(1.8, 1150 / Math.max(1, aW)));
+    const zoneAContrast = taoCanvasCatVaXuLy(fullCanvas, aX, aY, aW, aH, aScale, "contrast");
+
+    // - Vùng B (Giữa-phải): Gelex ME-42 / HHM / DTS27 (chữ trắng nền tối hoặc đen nền sáng)
+    const bX = Math.floor(w * 0.22), bY = Math.floor(effectiveH * 0.26);
+    const bW = Math.floor(w * 0.76), bH = Math.max(20, Math.floor(effectiveH * 0.48));
+    const bScale = Math.min(3.0, Math.max(1.6, 1100 / Math.max(1, bW)));
+    const zoneBContrast = taoCanvasCatVaXuLy(fullCanvas, bX, bY, bW, bH, bScale, "contrast");
+
     const meterCanvas = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, 1.0, "none");
-    const meterCanvasContrast = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, meterScale, "contrast");
 
-    // TẦNG 1: Quét Mã vạch (Barcode)
-    item.barcodeHits = await quetMaVachTrenCanvas(fullCanvas, meterCanvas, meterCanvasContrast);
+    // TẦNG 1: Quét Mã vạch (Barcode) trên ảnh gốc + vùng mặt công tơ + 2 vùng phóng to
+    item.barcodeHits = await quetMaVachTrenCanvas([fullCanvas, meterCanvas, zoneAContrast, zoneBContrast]);
 
-    // TẦNG 2A: Đọc vùng Timemark (Góc dưới trái) nếu EXIF chưa có đủ GPS & Giờ chụp
+    // TẦNG 2A: Đọc GPS & Giờ in trên ảnh (hỗ trợ cả Timemark góc dưới trái LẪN iPhone GPS Camera góc trên phải)
     item.ocrLat = "";
     item.ocrLon = "";
     item.ocrTime = "";
     item.ocrTimeMs = null;
 
-    const canOcrTimemark = !item.exifLat || !item.exifLon || !item.exifTimeMs;
+    const canOcrGpsOrTime = !item.exifLat || !item.exifLon || !item.exifTimeMs;
     const daCoSerialChacChan = (item.barcodeHits.length > 0 && timUngVienPdfTuChuoiSo(item.barcodeHits, dictPdf)?.exact)
         || (fnDigits.length > 0 && timUngVienPdfTuChuoiSo(fnDigits, dictPdf)?.exact);
 
-    if (canOcrTimemark || !daCoSerialChacChan) {
+    if (canOcrGpsOrTime || !daCoSerialChacChan) {
         try {
             const worker = await layTesseractWorker();
-            if (canOcrTimemark) {
-                const footerY = timViTriChanTrangEVN(fullCtx, w, h);
-                const tmH = Math.floor(h * 0.19);
-                const tmY = Math.max(0, footerY - tmH);
-                const tmW = Math.floor(w * 0.74);
-                const tmScale = Math.min(3.5, Math.max(2.0, 950 / Math.max(1, tmW)));
-                const tmCanvas = taoCanvasCatVaXuLy(fullCanvas, 0, tmY, tmW, footerY - tmY, tmScale, "white_text_invert");
-                const { data: tmOcr } = await worker.recognize(tmCanvas);
-                const gps = phanTichToaDoTuText(tmOcr.text);
-                const tmDt = phanTichThoiGianTimemark(tmOcr.text);
-                item.ocrLat = gps.lat;
-                item.ocrLon = gps.lon;
-                item.ocrTime = tmDt.timeStr;
-                item.ocrTimeMs = tmDt.timeMs;
+
+            if (canOcrGpsOrTime) {
+                const gpsZones = [
+                    // 1. Góc dưới trái (Timemark chuẩn)
+                    { x: 0, y: Math.max(0, effectiveH - Math.floor(h * 0.20)), w: Math.floor(w * 0.76), h: Math.min(effectiveH, Math.floor(h * 0.20)), mode: "white_text_invert" },
+                    // 2. Góc trên phải (App GPS Map Camera / Timestamp Camera trên iPhone - chữ trắng/hồng viền đỏ)
+                    { x: Math.floor(w * 0.22), y: 0, w: Math.floor(w * 0.78), h: Math.floor(effectiveH * 0.42), mode: "bright_text_invert" },
+                    // 3. Góc dưới phải (Dự phòng cho các app GPS khác)
+                    { x: Math.floor(w * 0.22), y: Math.max(0, effectiveH - Math.floor(h * 0.24)), w: Math.floor(w * 0.78), h: Math.min(effectiveH, Math.floor(h * 0.24)), mode: "bright_text_invert" }
+                ];
+
+                for (const z of gpsZones) {
+                    if (z.w < 20 || z.h < 20) continue;
+                    const sc = Math.min(3.2, Math.max(1.8, 950 / Math.max(1, z.w)));
+                    const cGps = taoCanvasCatVaXuLy(fullCanvas, z.x, z.y, z.w, z.h, sc, z.mode);
+                    const { data: gOcr } = await worker.recognize(cGps);
+                    const gps = phanTichToaDoTuText(gOcr.text);
+                    const tmDt = phanTichThoiGianTimemark(gOcr.text, false);
+                    if (!item.ocrLat && gps.lat) { item.ocrLat = gps.lat; item.ocrLon = gps.lon; }
+                    if (!item.ocrTime && tmDt.timeStr) { item.ocrTime = tmDt.timeStr; item.ocrTimeMs = tmDt.timeMs; }
+                    if (item.ocrLat && item.ocrLon && item.ocrTime) break;
+                }
             }
 
-            // TẦNG 2B: OCR mặt công tơ nếu Barcode & Tên file chưa chốt được Serial
+            // TẦNG 2B: OCR mặt công tơ theo vùng tập trung (dừng ngay khi chốt được Serial khớp chính xác với PDF)
             item.ocrDigits = [];
-            if (!daCoSerialChacChan) {
-                // Lượt 1: Chữ đen nền sáng (Vinasino, HHM, DTS27...)
-                const { data: mOcr1 } = await worker.recognize(meterCanvasContrast);
-                item.ocrDigits = rutTrichChuoiSoTuOcr(mOcr1.text);
-                const hit1 = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf);
+            const mergeDigits = (arr) => {
+                arr.forEach(x => { if (!item.ocrDigits.includes(x)) item.ocrDigits.push(x); });
+            };
+            const curTimeMs = item.exifTimeMs || item.ocrTimeMs || fnTime.timeMs || null;
 
-                // Lượt 2: Đảo màu cho chữ trắng nền tối (Gelex ME-42...) nếu lượt 1 chưa ăn chính xác
-                if (!hit1 || !hit1.exact) {
-                    const meterInv = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, meterScale, "invert_contrast");
-                    const { data: mOcr2 } = await worker.recognize(meterInv);
-                    const d2 = rutTrichChuoiSoTuOcr(mOcr2.text);
-                    d2.forEach(x => { if (!item.ocrDigits.includes(x)) item.ocrDigits.push(x); });
+            if (!daCoSerialChacChan) {
+                // Lượt 1: Vùng A (Nửa dưới-trái phóng nét — cực chuẩn cho Vinasino VSE3T / VSE1T)
+                const { data: o1 } = await worker.recognize(zoneAContrast);
+                mergeDigits(rutTrichChuoiSoTuOcr(o1.text));
+                let hit = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf, curTimeMs);
+
+                // Lượt 2: Vùng B đảo màu (cực chuẩn cho Gelex ME-42 chữ trắng nền tối)
+                if (!hit || !hit.exact) {
+                    const zoneBInv = taoCanvasCatVaXuLy(fullCanvas, bX, bY, bW, bH, bScale, "invert_contrast");
+                    const { data: o2 } = await worker.recognize(zoneBInv);
+                    mergeDigits(rutTrichChuoiSoTuOcr(o2.text));
+                    hit = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf, curTimeMs);
+                }
+
+                // Lượt 3: Vùng B thường (HHM, DTS27, Elster chữ đen nền sáng ở nửa giữa-phải)
+                if (!hit || !hit.exact) {
+                    const { data: o3 } = await worker.recognize(zoneBContrast);
+                    mergeDigits(rutTrichChuoiSoTuOcr(o3.text));
+                    hit = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf, curTimeMs);
+                }
+
+                // Lượt 4 (Dự phòng cuối): Toàn bộ mặt công tơ mở rộng (16%-94%)
+                if (!hit || !hit.exact) {
+                    const fullScale = Math.min(2.4, Math.max(1.3, 1200 / Math.max(1, mW)));
+                    const fullMeter = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, fullScale, "contrast");
+                    const { data: o4 } = await worker.recognize(fullMeter);
+                    mergeDigits(rutTrichChuoiSoTuOcr(o4.text));
                 }
             }
         } catch (err) {
@@ -5124,15 +5321,15 @@ async function quetMotAnhTimemark(item, dictPdf) {
         }
     }
 
-    // Chốt Tọa độ & Thời gian cuối cùng (ưu tiên EXIF -> Timemark OCR -> Tên file)
+    // Chốt Tọa độ & Thời gian cuối cùng (ưu tiên EXIF -> OCR trên ảnh -> Tên file/Zalo)
     if (!item.manualCoords) {
         item.lat = item.exifLat || item.ocrLat || "";
         item.lon = item.exifLon || item.ocrLon || "";
     }
-    // Chỉ dùng ngày từ EXIF gốc hoặc OCR Timemark in trên mặt ảnh để soi găm hàng (không dùng ngày tên file ảnh)
+    // Chỉ dùng ngày từ EXIF gốc hoặc OCR in trên mặt ảnh để soi găm hàng (không dùng ngày tên file / Zalo)
     item.trustedTimeStr = item.exifTime || item.ocrTime || "";
     item.trustedTimeMs = item.exifTimeMs || item.ocrTimeMs || null;
-    item.trustedTimeSource = item.exifTime ? "EXIF gốc" : (item.ocrTime ? "OCR Timemark" : "");
+    item.trustedTimeSource = item.exifTime ? "EXIF gốc" : (item.ocrTime ? "OCR trên ảnh" : "");
     item.timeStr = item.trustedTimeStr || fnTime.timeStr || "";
     item.timeMs = item.trustedTimeMs || fnTime.timeMs || null;
 }
@@ -5159,7 +5356,7 @@ function dongBoAnhTimemarkVoiPdf() {
         }
     });
 
-    // Vòng 1: Khớp theo Mã vạch -> Tên file -> OCR mặt công tơ (chính xác)
+    // Vòng 1: Khớp theo Mã vạch -> Tên file -> OCR mặt công tơ (kết hợp khung giờ)
     tmState.items.forEach(item => {
         if (item.manualOverride) return;
         item.matchedPdfIndex = null;
@@ -5173,7 +5370,7 @@ function dongBoAnhTimemarkVoiPdf() {
         // 1a. Barcode
         if (item.barcodeHits && item.barcodeHits.length > 0) {
             item.detectedSerial = item.barcodeHits[0];
-            const hit = timUngVienPdfTuChuoiSo(item.barcodeHits, dictPdf);
+            const hit = timUngVienPdfTuChuoiSo(item.barcodeHits, dictPdf, item.timeMs);
             if (hit) {
                 const c = dictPdf.list[hit.pdfIdx];
                 item.matchedPdfIndex = c.pdfIdx;
@@ -5190,7 +5387,7 @@ function dongBoAnhTimemarkVoiPdf() {
 
         // 1b. Tên file ảnh đã có sẵn Serial
         if (item.filenameDigits && item.filenameDigits.length > 0) {
-            const hitFn = timUngVienPdfTuChuoiSo(item.filenameDigits, dictPdf);
+            const hitFn = timUngVienPdfTuChuoiSo(item.filenameDigits, dictPdf, item.timeMs);
             if (hitFn && hitFn.exact) {
                 const c = dictPdf.list[hitFn.pdfIdx];
                 item.matchedPdfIndex = c.pdfIdx;
@@ -5208,7 +5405,7 @@ function dongBoAnhTimemarkVoiPdf() {
         // 1c. OCR mặt công tơ
         if (item.ocrDigits && item.ocrDigits.length > 0) {
             if (!item.detectedSerial) item.detectedSerial = item.ocrDigits[0];
-            const hitOcr = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf);
+            const hitOcr = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf, item.timeMs);
             if (hitOcr) {
                 const c = dictPdf.list[hitOcr.pdfIdx];
                 item.matchedPdfIndex = c.pdfIdx;
@@ -5216,15 +5413,18 @@ function dongBoAnhTimemarkVoiPdf() {
                 item.matchedSerial = c.serial;
                 item.matchedFolder = c.thuMuc;
                 item.detectedSerial = hitOcr.matchedDigits;
-                item.matchMethod = hitOcr.exact ? "🔎 OCR Số công tơ" : "🔎 OCR Gần đúng (lệch 1 số)";
-                item.matchConfidence = hitOcr.exact ? "matched" : "suggested";
+                const nearTime = Boolean(item.timeMs && c.timeMs && Math.abs(item.timeMs - c.timeMs) <= 15 * 60000);
+                item.matchMethod = hitOcr.exact
+                    ? "🔎 OCR Số công tơ"
+                    : (nearTime ? "🔎 OCR + Giờ chụp" : `🔎 OCR Gần đúng (${hitOcr.note || "lệch 1 số"})`);
+                item.matchConfidence = (hitOcr.exact || nearTime) ? "matched" : "suggested";
                 usedPdfIdxs.add(c.pdfIdx);
                 return;
             }
         }
     });
 
-    // Vòng 2: Khớp dự phòng bằng Giờ Timemark với Giờ lập trình trong ruột PDF SAU cài (cho ảnh lóa kính)
+    // Vòng 2: Khớp dự phòng bằng Giờ chụp (EXIF / OCR trên ảnh / Zalo) với Giờ lập trình trong ruột PDF SAU cài
     const sauUnmatched = dictPdf.list.filter(c => (c.isSau || !dictPdf.list.some(x => x.isSau)) && !usedPdfIdxs.has(c.pdfIdx) && c.timeMs);
     tmState.items.forEach(item => {
         if (item.manualOverride || item.matchedPdfIndex !== null || !item.timeMs) return;
@@ -5232,22 +5432,23 @@ function dongBoAnhTimemarkVoiPdf() {
         for (const c of sauUnmatched) {
             if (usedPdfIdxs.has(c.pdfIdx)) continue;
             const diffMin = (item.timeMs - c.timeMs) / 60000;
-            // Ảnh chụp sau cài thường nằm trong khoảng -3 phút đến +12 phút quanh giờ lập trình PDF
-            if (diffMin >= -3 && diffMin <= 12) {
+            // Ảnh chụp sau cài thường nằm trong khoảng -5 phút đến +20 phút quanh giờ lập trình PDF
+            if (diffMin >= -5 && diffMin <= 20) {
                 cands.push({ c, diffMin, absDiff: Math.abs(diffMin) });
             }
         }
         cands.sort((a, b) => a.absDiff - b.absDiff);
         if (cands.length > 0) {
             const best = cands[0];
-            const isUnique = (cands.length === 1) || (cands[1].absDiff - best.absDiff >= 3);
+            const isUnique = (cands.length === 1) || (cands[1].absDiff - best.absDiff >= 2.5);
             if (isUnique) {
                 item.matchedPdfIndex = best.c.pdfIdx;
                 item.matchedPdfName = best.c.fileName;
                 item.matchedSerial = best.c.serial;
                 item.matchedFolder = best.c.thuMuc;
                 const dau = best.diffMin >= 0 ? "+" : "";
-                item.matchMethod = `🕒 Giờ Timemark (${dau}${Math.round(best.diffMin)} phút)`;
+                const srcTime = item.trustedTimeStr ? "Giờ ảnh" : "Giờ gửi Zalo";
+                item.matchMethod = `🕒 ${srcTime} (${dau}${Math.round(best.diffMin)} phút)`;
                 item.matchConfidence = "suggested";
                 usedPdfIdxs.add(best.c.pdfIdx);
             }
