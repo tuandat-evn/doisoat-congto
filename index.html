@@ -5121,13 +5121,12 @@ async function docSoTemTrenCanvas(fullCanvas, w, effectiveH, worker, excludeSeri
                 .replace(/[Bb]/g, "8")
                 .replace(/[Zz]/g, "2");
             // Ưu tiên số 6 chữ số liên tiếp (chuẩn SoTemCQ EVNHANOI, giữ nguyên số 0 đầu như 054348)
-            const m6 = rawTxt.match(/(\d{6})/g) || [];
+            const m6 = rawTxt.match(/\b(\d{6})\b/g) || [];
             for (const s6 of m6) {
                 if (!exclSet.has(s6) && !/^202\d{3}$/.test(s6)) return s6;
             }
             // Dự phòng nếu chữ số bị tách khoảng trắng nhỏ (vd "238 451" -> "238451")
-            const compactLines = rawTxt.split(/?
-/).map(ln => ln.replace(/[^0-9]/g, "")).filter(s => s.length >= 5 && s.length <= 7);
+            const compactLines = rawTxt.split(/\r?\n/).map(ln => ln.replace(/[^0-9]/g, "")).filter(s => s.length >= 5 && s.length <= 7);
             for (const d of compactLines) {
                 if (d.length === 6 && !exclSet.has(d)) return d;
                 if (!fallback5or7 && (d.length === 5 || d.length === 7) && !exclSet.has(d)) fallback5or7 = d;
