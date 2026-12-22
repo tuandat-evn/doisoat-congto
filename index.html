@@ -246,6 +246,217 @@
         .status-err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
         .status-wait { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 
+        /* MODULE ẢNH TIMEMARK (ĐỌC GPS + MÃ VẠCH/OCR + ĐỔI TÊN THEO PDF) */
+        .tm-bar-card {
+            background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+            border: 1.5px solid #a5b4fc;
+            border-left: 5px solid #4f46e5;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            box-shadow: 0 1px 4px rgba(79, 70, 229, 0.08);
+            transition: outline 0.15s ease;
+        }
+        .tm-bar-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .tm-status-text {
+            font-size: 13px;
+            color: #1e1b4b;
+            line-height: 1.5;
+        }
+        .tm-actions {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .tm-btn {
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: opacity 0.15s;
+        }
+        .tm-btn:hover { opacity: 0.92; }
+        .tm-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .tm-btn-primary { background: linear-gradient(135deg, #4f46e5, #4338ca); }
+        .tm-btn-folder { background: linear-gradient(135deg, #0284c7, #0369a1); }
+        .tm-btn-zip { background: linear-gradient(135deg, #059669, #047857); }
+        .tm-btn-review { background: #ffffff; color: #3730a3; border: 1.5px solid #818cf8; }
+        .tm-btn-rescan { background: #ffffff; color: #b45309; border: 1.5px solid #fbbf24; }
+        .tm-btn-clear { background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; }
+        .tm-progress-wrap {
+            display: none;
+            margin-top: 10px;
+            background: #ffffff;
+            border: 1px solid #c7d2fe;
+            border-radius: 8px;
+            padding: 8px 12px;
+        }
+        .tm-progress-track {
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 99px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+        .tm-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #4f46e5, #06b6d4);
+            transition: width 0.15s ease;
+        }
+        .tm-review-panel {
+            display: none;
+            margin-top: 12px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 10px;
+        }
+        .tm-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .tm-pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tm-pill {
+            padding: 4px 10px;
+            border-radius: 99px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .tm-pill.active {
+            background: #4f46e5;
+            color: #ffffff;
+            border-color: #4f46e5;
+        }
+        .tm-table-wrap {
+            max-height: 440px;
+            overflow: auto;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        .tm-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .tm-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #eef2ff;
+            color: #1e1b4b;
+            padding: 7px 6px;
+            border: 1px solid #cbd5e1;
+            font-size: 11px;
+            font-weight: 800;
+            text-align: center;
+        }
+        .tm-table td {
+            padding: 6px;
+            border: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+        .tm-thumb {
+            width: 48px;
+            height: 66px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 1px solid #94a3b8;
+            cursor: zoom-in;
+            display: block;
+            margin: 0 auto;
+        }
+        .tm-badge-ok { background:#dcfce7; color:#166534; border:1px solid #86efac; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px; display:inline-block; }
+        .tm-badge-warn { background:#fef3c7; color:#b45309; border:1px solid #fcd34d; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px; display:inline-block; }
+        .tm-badge-err { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 6px; border-radius:4px; font-weight:700; font-size:11px; display:inline-block; }
+        .tm-coord-inp {
+            width: 96px;
+            padding: 4px 5px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 11.5px;
+            font-family: Consolas, monospace;
+            text-align: center;
+        }
+        .tm-select-pdf {
+            width: 100%;
+            min-width: 220px;
+            max-width: 310px;
+            padding: 5px 6px;
+            border: 1.5px solid #94a3b8;
+            border-radius: 5px;
+            font-size: 11.5px;
+            background: #ffffff;
+        }
+        .tm-select-pdf.unmatched { border-color: #ef4444; background: #fef2f2; }
+        .tm-select-pdf.suggested { border-color: #f59e0b; background: #fffbeb; }
+        .tm-select-pdf.matched { border-color: #10b981; background: #f0fdf4; }
+        .tm-zoom-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.82);
+            z-index: 100000;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+        .tm-zoom-card {
+            background: #ffffff;
+            border-radius: 12px;
+            max-width: 92vw;
+            max-height: 92vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+        }
+        .tm-zoom-head {
+            background: #1e1b4b;
+            color: #ffffff;
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .tm-zoom-body {
+            padding: 10px;
+            background: #0f172a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+        }
+        .tm-zoom-body img {
+            max-width: 86vw;
+            max-height: 80vh;
+            object-fit: contain;
+        }
+
         /* KHUNG HIỂN THỊ TAB 2: CẨM NANG XỬ LÝ LỖI */
         #tabCamNangSection {
             display: none;
@@ -405,9 +616,9 @@
             <!-- CHẾ ĐỘ 1: 1 Ô KÉO THẢ CHUNG TỰ ĐỘNG (MẶC ĐỊNH) -->
             <div id="singleUploadGrid" class="upload-grid-single">
                 <div class="drop-zone" id="dropZoneAll">
-                    <input type="file" id="pdfInputAll" multiple accept=".pdf,.xls,.xlsx" />
+                    <input type="file" id="pdfInputAll" multiple accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp" />
                     <input type="file" id="folderInputAll" webkitdirectory directory multiple style="display:none;" />
-                    <div class="drop-title">📥 Kéo thả File hoặc nguyên THƯ MỤC (PDF / Excel DTS27) vào đây</div>
+                    <div class="drop-title">📥 Kéo thả File hoặc nguyên THƯ MỤC (PDF / Excel DTS27 / Ảnh Timemark) vào đây</div>
                     <div class="drop-sub" id="pdfStatusText">Hỗ trợ kéo thả cả cây thư mục (1_TRUOC / 2_SAU / Tên người cài) — Tự giữ nguyên tên file gốc</div>
                     <button type="button" onclick="event.stopPropagation(); document.getElementById('folderInputAll').click();" style="position:relative; z-index:10; margin-top:8px; background:#0f766e; color:#fff; border:none; border-radius:6px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
                         📁 Hoặc bấm chọn nguyên Thư mục
@@ -432,7 +643,7 @@
                     </button>
                 </div>
                 <div class="drop-zone sau-zone" id="dropZoneSau">
-                    <input type="file" id="pdfInputSau" multiple accept=".pdf,.xls,.xlsx" />
+                    <input type="file" id="pdfInputSau" multiple accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp" />
                     <input type="file" id="folderInputSau" webkitdirectory directory multiple style="display:none;" />
                     <div class="drop-title">📥 Ô 2: Kéo thả File / Thư mục SAU CÀI ĐẶT (TT60)</div>
                     <div class="drop-sub" id="pdfSauStatusText">Khóa cứng giai đoạn SAU — Kéo thẳng thư mục 2_SAU hoặc thư mục từng người</div>
@@ -444,6 +655,90 @@
                     <input type="file" id="excelInputDual" accept=".xlsx,.xls" />
                     <div class="drop-title">📊 Tải Excel Khách hàng CMIS</div>
                     <div class="drop-sub" id="excelDualStatusText">Tự động VLOOKUP theo SERIAL</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- THANH XỬ LÝ ẢNH TIMEMARK SAU CÀI (ĐỌC GPS + MÃ VẠCH/OCR + TỰ ĐỔI TÊN GIỐNG PDF) -->
+        <div id="timemarkBar" class="tm-bar-card">
+            <div class="tm-bar-top">
+                <div class="tm-status-text">
+                    <span id="tmStatusText">📸 <b>Ảnh Timemark Sau Cài (Tọa độ GPS + Mã vạch/OCR &amp; Đổi tên giống PDF):</b> Chưa nạp ảnh <i>(Kéo thả ảnh thẳng vào đây hoặc kéo chung thư mục với PDF)</i></span>
+                </div>
+                <div class="tm-actions">
+                    <input type="file" id="tmFileInput" multiple accept="image/*" style="display:none;" onchange="handleTimemarkFileUpload(event)">
+                    <input type="file" id="tmFolderInput" webkitdirectory directory multiple style="display:none;" onchange="handleTimemarkFileUpload(event)">
+                    <button type="button" class="tm-btn tm-btn-primary" onclick="document.getElementById('tmFileInput').click()">
+                        🖼️ Chọn Ảnh
+                    </button>
+                    <button type="button" class="tm-btn tm-btn-folder" onclick="document.getElementById('tmFolderInput').click()">
+                        📁 Chọn Thư mục Ảnh
+                    </button>
+                    <button type="button" id="btnTmRescan" class="tm-btn tm-btn-rescan" style="display:none;" onclick="quetLaiToanBoAnhTimemark()">
+                        🔄 Quét lại
+                    </button>
+                    <button type="button" id="btnTmToggleReview" class="tm-btn tm-btn-review" style="display:none;" onclick="toggleTmReviewPanel()">
+                        👁️ Xem &amp; Ghép tay
+                    </button>
+                    <button type="button" id="btnTmDownloadZip" class="tm-btn tm-btn-zip" style="display:none;" onclick="taiZipAnhDaDoiTen()">
+                        📦 Tải ZIP Ảnh Đã Đổi Tên
+                    </button>
+                    <label id="lblTmKeepFolder" style="display:none; align-items:center; gap:5px; font-size:12px; font-weight:600; color:#1e1b4b; cursor:pointer; user-select:none; margin-left:2px;">
+                        <input type="checkbox" id="chkTmKeepFolder" style="width:14px; height:14px; cursor:pointer;">
+                        Giữ thư mục theo PDF
+                    </label>
+                    <button type="button" id="btnTmClear" class="tm-btn tm-btn-clear" style="display:none;" onclick="xoaToanBoAnhTimemark(false)">
+                        ✖ Xóa ảnh
+                    </button>
+                </div>
+            </div>
+
+            <div id="tmProgressWrap" class="tm-progress-wrap">
+                <div id="tmProgressText" style="font-size:12.5px; font-weight:700; color:#312e81;">⏳ Đang khởi tạo bộ đọc Mã vạch &amp; OCR...</div>
+                <div class="tm-progress-track"><div id="tmProgressFill" class="tm-progress-fill"></div></div>
+            </div>
+
+            <div id="tmReviewPanel" class="tm-review-panel">
+                <div class="tm-filter-bar">
+                    <div class="tm-pill-group">
+                        <button type="button" class="tm-pill active" data-tm-filter="all" onclick="setTmFilter('all')">Tất cả (<span id="tmCntAll">0</span>)</button>
+                        <button type="button" class="tm-pill" data-tm-filter="matched" onclick="setTmFilter('matched')">✅ Đã khớp (<span id="tmCntMatched">0</span>)</button>
+                        <button type="button" class="tm-pill" data-tm-filter="suggested" onclick="setTmFilter('suggested')">🟡 Cần kiểm tra (<span id="tmCntSuggested">0</span>)</button>
+                        <button type="button" class="tm-pill" data-tm-filter="unmatched" onclick="setTmFilter('unmatched')">🔴 Chưa khớp (<span id="tmCntUnmatched">0</span>)</button>
+                    </div>
+                    <input type="text" id="tmSearchInput" placeholder="🔍 Tìm tên ảnh, serial, tọa độ..." oninput="renderBangAnhTimemark()" style="padding:5px 10px; border:1px solid #94a3b8; border-radius:6px; font-size:12px; min-width:210px;">
+                </div>
+                <div class="tm-table-wrap">
+                    <table class="tm-table">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;">#</th>
+                                <th style="width:64px;">ẢNH</th>
+                                <th>TÊN ẢNH GỐC &amp; GIỜ TIMEMARK</th>
+                                <th>SERIAL ĐỌC ĐƯỢC &amp; NGUỒN KHỚP</th>
+                                <th style="width:108px;">VĨ ĐỘ</th>
+                                <th style="width:108px;">KINH ĐỘ</th>
+                                <th>TÊN FILE PDF ĐÍCH (TỰ ĐỔI TÊN GIỐNG PDF)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tmTableBody"></tbody>
+                    </table>
+                </div>
+                <div style="margin-top:6px; font-size:11.5px; color:#475569;">
+                    💡 <b>Mẹo:</b> Bấm vào ảnh nhỏ để phóng to soi trực tiếp số công tơ. Tọa độ <b>VĨ ĐỘ / KINH ĐỘ</b> sẽ tự động nối vào <b>2 cột cuối cùng</b> khi xuất Excel Tổng Hợp, Excel Cảnh Báo &amp; Excel Đối Soát Tiến Độ.
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL PHÓNG TO ẢNH TIMEMARK -->
+        <div id="tmZoomModal" class="tm-zoom-modal" onclick="if(event.target===this) dongXemAnhLon()">
+            <div class="tm-zoom-card">
+                <div class="tm-zoom-head">
+                    <span id="tmZoomTitle">Xem ảnh Timemark</span>
+                    <button type="button" onclick="dongXemAnhLon()" style="background:none; border:none; color:#fff; font-size:22px; cursor:pointer; line-height:1;">&times;</button>
+                </div>
+                <div class="tm-zoom-body">
+                    <img id="tmZoomImg" src="" alt="Timemark Preview" />
                 </div>
             </div>
         </div>
@@ -1437,7 +1732,8 @@ function phanTichKhungGioVinasino(block) {
             if (tf === 'T3') { start = '00:00'; end = '06:00'; }
             else { start = '06:00'; end = '24:00'; }
         } else if (t2 === '00:00') {
-            start = t1; end = '24:00';
+            if (tf === 'T3' && parseInt(t1.slice(0, 2), 10) <= 6) { start = '00:00'; end = t1; }
+            else { start = t1; end = '24:00'; }
         } else if (t1 === '00:00') {
             if (parseInt(t2.slice(0,2), 10) > 12) { start = t2; end = '24:00'; }
             else { start = '00:00'; end = t2; }
@@ -1538,6 +1834,13 @@ function laFileHopLeCongTo(file) {
     const name = file.name.trim();
     if (name.startsWith("~$") || name.startsWith(".")) return false;
     return /\.(pdf|xls|xlsx)$/i.test(name);
+}
+
+function laFileAnhTimemark(file) {
+    if (!file || !file.name) return false;
+    const name = file.name.trim();
+    if (name.startsWith("~$") || name.startsWith(".")) return false;
+    return /\.(jpg|jpeg|png|webp)$/i.test(name);
 }
 
 function tachThongTinThuMucVaTenFile(file) {
@@ -1695,7 +1998,7 @@ async function docEntryDeQuy(entry, prefixPath = "") {
     if (entry.isFile) {
         return await new Promise((resolve) => {
             entry.file((f) => {
-                if (laFileHopLeCongTo(f)) {
+                if (laFileHopLeCongTo(f) || laFileAnhTimemark(f)) {
                     f._relPath = prefixPath ? `${prefixPath}/${f.name}` : f.name;
                     resolve([f]);
                 } else {
@@ -1738,7 +2041,7 @@ async function layFilesTuDropEvent(e) {
         }
         return out;
     }
-    return Array.from(e.dataTransfer?.files || []).filter(laFileHopLeCongTo);
+    return Array.from(e.dataTransfer?.files || []).filter(f => laFileHopLeCongTo(f) || laFileAnhTimemark(f));
 }
 
 // Nếu kéo nhầm cả cây thư mục có cả 1_TRUOC và 2_SAU vào riêng Ô 1 hoặc Ô 2 -> tự động lọc đúng giai đoạn
@@ -1763,9 +2066,16 @@ function demSoThuMucNguoiCai(files) {
 }
 
 async function napFilesVaoO(filesRaw, loaiO) {
-    let files = Array.from(filesRaw || []).filter(laFileHopLeCongTo);
+    const rawArr = Array.from(filesRaw || []);
+    let files = rawArr.filter(laFileHopLeCongTo);
+    const imgFiles = rawArr.filter(laFileAnhTimemark);
+
+    if (files.length === 0 && imgFiles.length > 0) {
+        if (typeof napAnhTimemark === "function") await napAnhTimemark(imgFiles, { replace: true });
+        return;
+    }
     if (files.length === 0) {
-        alert("⚠️ Không tìm thấy file PDF hoặc Excel công tơ (.xls/.xlsx) nào trong vùng vừa chọn!");
+        alert("⚠️ Không tìm thấy file PDF, Excel công tơ (.xls/.xlsx) hay ảnh Timemark (.jpg/.png) nào trong vùng vừa chọn!");
         return;
     }
     if (loaiO === "TRUOC") files = locFileTheoOChuyenBiet(files, "TRƯỚC");
@@ -1773,18 +2083,22 @@ async function napFilesVaoO(filesRaw, loaiO) {
 
     const soThuMuc = demSoThuMucNguoiCai(files);
     const nhanThuMuc = soThuMuc > 0 ? ` (từ <b>${soThuMuc}</b> thư mục)` : "";
+    const nhanAnh = imgFiles.length > 0 ? ` + <b>${imgFiles.length} ảnh Timemark</b>` : "";
 
     if (loaiO === "ALL") {
         cachedAllFiles = files;
-        document.getElementById('pdfStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file</b>${nhanThuMuc}`;
+        document.getElementById('pdfStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file</b>${nhanThuMuc}${nhanAnh}`;
     } else if (loaiO === "TRUOC") {
         cachedTruocFiles = files;
         document.getElementById('pdfTruocStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file TRƯỚC</b>${nhanThuMuc}`;
     } else if (loaiO === "SAU") {
         cachedSauFiles = files;
-        document.getElementById('pdfSauStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file SAU</b>${nhanThuMuc}`;
+        document.getElementById('pdfSauStatusText').innerHTML = `✅ Đã nạp <b>${files.length} file SAU</b>${nhanThuMuc}${nhanAnh}`;
     }
     await runFullProcess();
+    if (imgFiles.length > 0 && typeof napAnhTimemark === "function") {
+        await napAnhTimemark(imgFiles, { replace: true });
+    }
 }
 
 function ganSuKienKeoThaThuMuc(zoneId, loaiO) {
@@ -2449,6 +2763,7 @@ async function runFullProcess() {
 
     // CHẠY HỆ THỐNG CẢNH BÁO RADAR QC
     chayRadarQC();
+    if (typeof dongBoAnhTimemarkVoiPdf === 'function') dongBoAnhTimemarkVoiPdf();
     if (typeof capNhatThongKeTienDo === 'function') capNhatThongKeTienDo();
 }
 
@@ -2667,6 +2982,7 @@ function resetAll() {
     document.getElementById('pdfTruocStatusText').innerText = "Khóa cứng giai đoạn TRƯỚC (So sánh với TT16)";
     document.getElementById('pdfSauStatusText').innerText = "Khóa cứng giai đoạn SAU (So sánh với TT60)";
     document.getElementById('resultSection').style.display = 'none';
+    if (typeof xoaToanBoAnhTimemark === 'function') xoaToanBoAnhTimemark(true);
 }
 
 // =========================================================================
@@ -3095,7 +3411,7 @@ async function xuatExcelTongHop() {
         moModalBanQuyen("Chức năng Xuất Báo Cáo Excel Tổng Hợp chỉ mở cho các đơn vị đã kích hoạt bản quyền.");
         return;
     }
-    const soDong = await window.__PRO_XUAT_EXCEL__({
+    const soDong = await chayProXuatExcelKemToaDo({
         banGhiHoanThien: banGhiHoanThien,
         dictExcelCMIS: dictExcelCMIS,
         dictMasterCMIS: dictMasterCMIS
@@ -3145,7 +3461,7 @@ async function xuatExcelLoi() {
         return;
     }
 
-    const soDong = await window.__PRO_XUAT_EXCEL__({
+    const soDong = await chayProXuatExcelKemToaDo({
         banGhiHoanThien: dsLoi,
         dictExcelCMIS: dictExcelCMIS,
         dictMasterCMIS: dictMasterCMIS,
@@ -3699,7 +4015,7 @@ function tinhToanDoiSoatTienDo() {
         const fDaiDien = filesChinh[0] || matchedFiles[0] || null;
         const metaDaiDien = fDaiDien ? layMetaAnToan(fDaiDien) : { thu_muc_goc: "", ma_dai: "", ngay_ten_file: "" };
 
-        // --- SOI LỆCH NGÀY BÁO CÁO VS NGÀY LẬP TRÌNH THỰC TẾ TRÊN PDF ---
+        // --- SOI GĂM HÀNG KIỀNG 3 CHÂN: NGÀY BÁO CÁO EXCEL <-> NGÀY LẬP TRÌNH PDF <-> NGÀY ẢNH TIMEMARK ---
         const parseNgayUTC = (str) => {
             if (!str) return null;
             const s = String(str).trim();
@@ -3712,26 +4028,99 @@ function tinhToanDoiSoatTienDo() {
             return null;
         };
 
+        const tmInfo = (typeof traCuuToaDoChoBanGhi === 'function')
+            ? traCuuToaDoChoBanGhi(fDaiDien, row.SO_CTO, metaDaiDien.ma_dai)
+            : { vi_do: "", kinh_do: "", ngay_anh: "", nguon_ngay_anh: "" };
+
         const ngayLapTrinhPdf = fDaiDien ? String(fDaiDien.ngay_lap_trinh || "").trim() : "";
-        const ngayThucTeStr = ngayLapTrinhPdf || (metaDaiDien.ngay_ten_file || "");
-        const nguonNgay = ngayLapTrinhPdf ? "PDF" : (metaDaiDien.ngay_ten_file ? "Tên file" : "");
+        // Chỉ tin ngày ảnh Timemark từ EXIF gốc hoặc OCR chữ Timemark in trên ảnh (tuyệt đối không lấy ngày tên file ảnh)
+        const ngayAnhTimemark = String(tmInfo.ngay_anh || "").trim();
+        const ngayTenFile = metaDaiDien.ngay_ten_file || "";
+
         const tsBC = parseNgayUTC(row.NGAY_CAI);
-        const tsThuc = parseNgayUTC(ngayThucTeStr);
+        const tsPdf = parseNgayUTC(ngayLapTrinhPdf);
+        const tsAnh = parseNgayUTC(ngayAnhTimemark);
+        const tsFile = parseNgayUTC(ngayTenFile);
+
+        const diffPdf = (tsBC !== null && tsPdf !== null) ? Math.round((tsBC - tsPdf) / 86400000) : null;
+        const diffAnh = (tsBC !== null && tsAnh !== null) ? Math.round((tsBC - tsAnh) / 86400000) : null;
+        const diffFile = (tsBC !== null && tsFile !== null) ? Math.round((tsBC - tsFile) / 86400000) : null;
+        const isPdfSaiDongHo = (diffPdf !== null && Math.abs(diffPdf) > 30);
+        const isAnhHopLy = (diffAnh !== null && Math.abs(diffAnh) <= 30);
 
         let lechNgayBC = "";
-        let canhBaoTienDo = "";
-        if (tsBC !== null && tsThuc !== null) {
-            const diffDays = Math.round((tsBC - tsThuc) / 86400000);
-            lechNgayBC = diffDays;
-            if (Math.abs(diffDays) > 30) {
-                canhBaoTienDo = `⏱️ Sai đồng hồ công tơ (lệch ${diffDays > 0 ? "+" : ""}${diffDays} ngày)`;
-            } else if (diffDays >= 2) {
-                canhBaoTienDo = `🚩 Nghi vấn găm hàng (+${diffDays} ngày${nguonNgay === "Tên file" ? " - theo Tên file" : ""})`;
-                tk.NGHI_VAN_GAM_HANG++;
-            } else if (diffDays < 0) {
-                canhBaoTienDo = `⚠️ Báo trước ngày cài (${diffDays} ngày)`;
+        let canhBaoParts = [];
+
+        if (tsBC !== null) {
+            if (tsPdf !== null && !isPdfSaiDongHo) {
+                // ƯU TIÊN 1: Ngày lập trình trên PDF (đồng hồ công tơ bình thường)
+                lechNgayBC = diffPdf;
+                if (diffPdf >= 2) {
+                    if (isAnhHopLy && diffAnh >= 2) {
+                        canhBaoParts.push(`🚩 Găm hàng chắc chắn (+${diffPdf} ngày — khớp cả PDF & Timemark)`);
+                    } else {
+                        canhBaoParts.push(`🚩 Nghi vấn găm hàng (+${diffPdf} ngày)`);
+                    }
+                    tk.NGHI_VAN_GAM_HANG++;
+                } else if (diffPdf < 0) {
+                    canhBaoParts.push(`⚠️ Báo trước ngày cài (${diffPdf} ngày)`);
+                }
+
+                // Đối chiếu chéo thêm Ngày Ảnh Timemark vs Ngày PDF để bắt ca chụp bù / ghép nhầm ảnh
+                if (tsAnh !== null) {
+                    const diffAnhPdf = Math.round((tsAnh - tsPdf) / 86400000);
+                    if (Math.abs(diffAnhPdf) > 30) {
+                        canhBaoParts.push(`🔍 Kiểm tra ngày Ảnh Timemark (lệch PDF ${diffAnhPdf > 0 ? "+" : ""}${diffAnhPdf} ngày — có thể OCR nhầm)`);
+                    } else if (diffAnhPdf >= 2) {
+                        canhBaoParts.push(`📸 Ảnh Timemark chụp sau PDF +${diffAnhPdf} ngày (nghi chụp bù / ghép nhầm)`);
+                    } else if (diffAnhPdf <= -2) {
+                        canhBaoParts.push(`📸 Ảnh Timemark chụp trước PDF ${diffAnhPdf} ngày (nghi ảnh cũ / ghép nhầm)`);
+                    }
+                }
+            } else if (tsAnh !== null) {
+                // ƯU TIÊN 2: Dùng Ảnh Timemark cứu cánh cho Gelex 2019 (thiếu ngày PDF) & công tơ sai đồng hồ (>30 ngày)
+                if (isPdfSaiDongHo) {
+                    canhBaoParts.push(`⏱️ Đồng hồ CT lệch (${diffPdf > 0 ? "+" : ""}${diffPdf} ngày)`);
+                }
+                if (isAnhHopLy) {
+                    lechNgayBC = diffAnh;
+                    if (diffAnh >= 2) {
+                        canhBaoParts.push(`🚩 Nghi vấn găm hàng (+${diffAnh} ngày — theo Ảnh Timemark)`);
+                        tk.NGHI_VAN_GAM_HANG++;
+                    } else if (diffAnh < 0) {
+                        canhBaoParts.push(`⚠️ Báo trước ngày chụp Timemark (${diffAnh} ngày)`);
+                    } else if (isPdfSaiDongHo) {
+                        canhBaoParts.push("✅ Ảnh Timemark khớp ngày BC");
+                    }
+                } else {
+                    lechNgayBC = isPdfSaiDongHo ? diffPdf : diffAnh;
+                    canhBaoParts.push(`🔍 Kiểm tra ngày Ảnh Timemark (lệch BC ${diffAnh > 0 ? "+" : ""}${diffAnh} ngày — có thể OCR nhầm)`);
+                }
+            } else if (isPdfSaiDongHo) {
+                // Có PDF nhưng đồng hồ sai >30 ngày và chưa có Ảnh Timemark
+                lechNgayBC = diffPdf;
+                canhBaoParts.push(`⏱️ Sai đồng hồ công tơ (lệch ${diffPdf > 0 ? "+" : ""}${diffPdf} ngày)`);
+            } else if (tsFile !== null) {
+                // ƯU TIÊN 3: Không có cả ngày PDF lẫn Ảnh Timemark -> lùi về ngày trên Tên file PDF
+                lechNgayBC = diffFile;
+                if (Math.abs(diffFile) > 30) {
+                    canhBaoParts.push(`⏱️ Ngày tên file lệch xa (${diffFile > 0 ? "+" : ""}${diffFile} ngày)`);
+                } else if (diffFile >= 2) {
+                    canhBaoParts.push(`🚩 Nghi vấn găm hàng (+${diffFile} ngày — theo Tên file)`);
+                    tk.NGHI_VAN_GAM_HANG++;
+                } else if (diffFile < 0) {
+                    canhBaoParts.push(`⚠️ Báo trước ngày cài (${diffFile} ngày — theo Tên file)`);
+                }
+            }
+        } else if (tsPdf !== null && tsAnh !== null) {
+            // Không có ngày báo cáo Excel nhưng vẫn soi chéo được Ảnh Timemark vs PDF
+            const diffAnhPdf = Math.round((tsAnh - tsPdf) / 86400000);
+            if (Math.abs(diffAnhPdf) >= 2 && Math.abs(diffAnhPdf) <= 30) {
+                canhBaoParts.push(`📸 Lệch ngày Ảnh Timemark vs PDF (${diffAnhPdf > 0 ? "+" : ""}${diffAnhPdf} ngày — nghi chụp bù / ghép nhầm)`);
             }
         }
+
+        const canhBaoTienDo = canhBaoParts.join(" | ");
 
         ketQuaChiTiet.push({
             ...row,
@@ -3742,10 +4131,13 @@ function tinhToanDoiSoatTienDo() {
             TEN_FILE_NOP: matchedFiles.map(d => d.file_name).join(" | "),
             THU_MUC_NOP: tapThuMuc.join(" | "),
             MA_DAI_TEN_FILE: metaDaiDien.ma_dai || "",
-            NGAY_TEN_FILE: metaDaiDien.ngay_ten_file || "",
+            NGAY_TEN_FILE: ngayTenFile,
             NGAY_LAP_TRINH_PDF: ngayLapTrinhPdf,
+            NGAY_ANH_TIMEMARK: ngayAnhTimemark,
             LECH_NGAY_BC: lechNgayBC,
-            CANH_BAO_TIEN_DO: canhBaoTienDo
+            CANH_BAO_TIEN_DO: canhBaoTienDo,
+            VI_DO: tmInfo.vi_do || "",
+            KINH_DO: tmInfo.kinh_do || ""
         });
     });
 
@@ -3760,6 +4152,9 @@ function tinhToanDoiSoatTienDo() {
             : null;
         if (!tk) tk = layThongKe(meta.doi, meta.nhom, meta.nguoi_cai);
         tk.NOP_THUA++;
+        const tmInfoThua = (typeof traCuuToaDoChoBanGhi === 'function')
+            ? traCuuToaDoChoBanGhi(d, d.serial, meta.ma_dai)
+            : { vi_do: "", kinh_do: "", ngay_anh: "" };
         dsNopThua.push({
             DOI: meta.doi,
             NHOM: meta.nhom,
@@ -3768,10 +4163,13 @@ function tinhToanDoiSoatTienDo() {
             SERIAL_RUOT: String(d.serial || "N/A"),
             MA_DAI_TEN_FILE: meta.ma_dai,
             NGAY_TEN_FILE: meta.ngay_ten_file,
+            NGAY_ANH_TIMEMARK: tmInfoThua.ngay_anh || "",
             GIAI_DOAN: d.giai_doan || "",
             KET_QUA_TT60: String(d.text_ket_qua || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(),
             CHI_TIET_LOI_QC: kiemTraLoiBanGhiDoiSoat(d).join("; "),
-            TEN_FILE: d.file_name || ""
+            TEN_FILE: d.file_name || "",
+            VI_DO: tmInfoThua.vi_do || "",
+            KINH_DO: tmInfoThua.kinh_do || ""
         });
     });
 
@@ -3795,11 +4193,15 @@ function capNhatThongKeTienDo() {
     const dat = ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("✅")).length;
     const loi = ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("⚠️")).length;
     const thieu = ketQuaChiTiet.filter(x => x.TRANG_THAI_DOI_SOAT.startsWith("❌")).length;
+    const gam = ketQuaChiTiet.filter(x => String(x.CANH_BAO_TIEN_DO || "").includes("🚩")).length;
+    const lechAnh = ketQuaChiTiet.filter(x => String(x.CANH_BAO_TIEN_DO || "").includes("📸")).length;
     el.innerHTML = `✅ <b>Đối soát (${tenFileTienDo} — ${dsTienDoBC.length} dòng):</b> `
         + `<span style="color:#15803d;font-weight:700;">Đạt: ${dat}</span> | `
         + `<span style="color:#b45309;font-weight:700;">Có file nhưng Lỗi: ${loi}</span> | `
         + `<span style="color:#dc2626;font-weight:700;">Thiếu file: ${thieu}</span> | `
-        + `<span style="color:#0369a1;font-weight:700;">Nộp thừa ngoài BC: ${dsNopThua.length}</span>`;
+        + `<span style="color:#0369a1;font-weight:700;">Nộp thừa ngoài BC: ${dsNopThua.length}</span>`
+        + (gam > 0 ? ` | <span style="color:#b91c1c;font-weight:800;">🚩 Nghi găm hàng: ${gam}</span>` : "")
+        + (lechAnh > 0 ? ` | <span style="color:#b45309;font-weight:800;">📸 Lệch ngày ảnh: ${lechAnh}</span>` : "");
 }
 
 function epCotDangTextSheetJS(ws, textColIndexes, rowCount) {
@@ -3976,27 +4378,29 @@ async function xuatExcelDoiSoatTienDo() {
                 "MA_DD", "MA_KHANG", "TEN_KHANG", "TEN_TRAM", "GHI_CHU",
                 "TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC",
                 "THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE",
-                "NGAY_LAP_TRINH_PDF", "LECH_NGAY_BC", "CANH_BAO_TIEN_DO",
-                "TEN_FILE_NOP"
+                "NGAY_LAP_TRINH_PDF", "NGAY_ANH_TIMEMARK", "LECH_NGAY_BC", "CANH_BAO_TIEN_DO",
+                "TEN_FILE_NOP", "VĨ ĐỘ", "KINH ĐỘ"
             ];
             const orangeSetCT = new Set(["TRANG_THAI_DOI_SOAT", "FILE_TRUOC", "FILE_SAU", "CHI_TIET_LOI_QC", "LECH_NGAY_BC", "CANH_BAO_TIEN_DO"]);
-            const tealSetCT = new Set(["THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "NGAY_LAP_TRINH_PDF", "TEN_FILE_NOP"]);
+            const tealSetCT = new Set(["THU_MUC_NOP", "MA_DAI_TEN_FILE", "NGAY_TEN_FILE", "NGAY_LAP_TRINH_PDF", "NGAY_ANH_TIMEMARK", "TEN_FILE_NOP", "VĨ ĐỘ", "KINH ĐỘ"]);
             const textColsCT = new Set([2, 4, 8, 9, 18]); // SO_CTO, NHOM, MA_DD, MA_KHANG, MA_DAI_TEN_FILE
-            const centerColsCT = new Set([1, 4, 6, 7, 13, 14, 15, 19, 20, 21]);
-            const colWidthsCT = [7, 16, 16, 10, 22, 13, 14, 20, 16, 30, 20, 16, 32, 13, 13, 44, 36, 21, 15, 20, 14, 34, 36];
+            const centerColsCT = new Set([1, 4, 6, 7, 13, 14, 15, 19, 20, 21, 22, 25, 26]);
+            const colWidthsCT = [7, 16, 16, 10, 22, 13, 14, 20, 16, 30, 20, 16, 32, 13, 13, 44, 36, 21, 15, 20, 20, 14, 42, 36, 14, 14];
 
             const buildSheetChiTiet = (sheetName, dataArr) => {
                 const ws = wb.addWorksheet(sheetName, { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
                 applyHeaderAndAutoFilter(ws, hChiTiet, (h) => orangeSetCT.has(h) ? fillHeaderOrange : (tealSetCT.has(h) ? fillHeaderTeal : fillHeaderBlue));
 
                 dataArr.forEach((r, i) => {
+                    const vLat = (r.VI_DO !== "" && r.VI_DO !== undefined && !isNaN(Number(r.VI_DO))) ? Number(r.VI_DO) : "";
+                    const vLon = (r.KINH_DO !== "" && r.KINH_DO !== undefined && !isNaN(Number(r.KINH_DO))) ? Number(r.KINH_DO) : "";
                     const row = ws.addRow([
                         i + 1, String(r.SO_CTO), r.DOI, String(r.NHOM), r.NGUOI_CAI, r.NGAY_CAI, r.TRANG_THAI_BC,
                         String(r.MA_DD), String(r.MA_KHANG), r.TEN_KHANG, r.TEN_TRAM, r.GHI_CHU,
                         r.TRANG_THAI_DOI_SOAT, r.CO_FILE_TRUOC, r.CO_FILE_SAU, r.CHI_TIET_LOI_QC,
                         r.THU_MUC_NOP, String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE,
-                        r.NGAY_LAP_TRINH_PDF || "", r.LECH_NGAY_BC, r.CANH_BAO_TIEN_DO || "",
-                        r.TEN_FILE_NOP
+                        r.NGAY_LAP_TRINH_PDF || "", r.NGAY_ANH_TIMEMARK || "", r.LECH_NGAY_BC, r.CANH_BAO_TIEN_DO || "",
+                        r.TEN_FILE_NOP, vLat, vLon
                     ]);
                     const st = String(r.TRANG_THAI_DOI_SOAT || "");
                     const isDat = st.startsWith("✅");
@@ -4013,10 +4417,13 @@ async function xuatExcelDoiSoatTienDo() {
                             cell.value = (cell.value === undefined || cell.value === null) ? "" : String(cell.value);
                             cell.numFmt = "@";
                         }
+                        if ((c === 25 || c === 26) && typeof cell.value === "number") {
+                            cell.numFmt = "0.000000";
+                        }
                         cell.alignment = {
                             horizontal: centerColsCT.has(c) ? "center" : "left",
                             vertical: "middle",
-                            wrapText: (c === 16 || c === 22)
+                            wrapText: (c === 16 || c === 23)
                         };
 
                         if (c === 13) {
@@ -4027,9 +4434,9 @@ async function xuatExcelDoiSoatTienDo() {
                         } else if (c === 16 && r.CHI_TIET_LOI_QC) {
                             cell.fill = isThieu ? fillErr : fillWarnSoft;
                             cell.font = isThieu ? fontErr : fontWarnDetail;
-                        } else if ((c === 21 || c === 22) && cbTD) {
-                            if (cbTD.startsWith("🚩")) { cell.fill = fillErr; cell.font = fontErr; }
-                            else if (cbTD.startsWith("⚠️")) { cell.fill = fillWarn; cell.font = fontWarn; }
+                        } else if ((c === 22 || c === 23) && cbTD) {
+                            if (cbTD.includes("🚩")) { cell.fill = fillErr; cell.font = fontErr; }
+                            else if (cbTD.includes("📸") || cbTD.includes("⚠️") || cbTD.includes("🔍")) { cell.fill = fillWarn; cell.font = fontWarn; }
                             else { cell.fill = fillNeutral; cell.font = fontBold; }
                         }
                     });
@@ -4044,18 +4451,21 @@ async function xuatExcelDoiSoatTienDo() {
             // SHEET 4: FILE NỘP THỪA NGOÀI DANH SÁCH BÁO CÁO
             // =================================================================
             const ws4 = wb.addWorksheet("4_NOP_THUA_NGOAI_BC", { views: [{ state: "frozen", xSplit: 0, ySplit: 1 }] });
-            const h4 = ["STT", "ĐỘI (THƯ MỤC)", "NHÓM (THƯ MỤC)", "NGƯỜI CÀI (THƯ MỤC)", "THƯ MỤC GỐC", "SERIAL RUỘT", "MÃ DÀI TÊN FILE", "NGÀY TÊN FILE", "GIAI ĐOẠN", "KẾT QUẢ TT60", "CẢNH BÁO QC", "TÊN FILE"];
+            const h4 = ["STT", "ĐỘI (THƯ MỤC)", "NHÓM (THƯ MỤC)", "NGƯỜI CÀI (THƯ MỤC)", "THƯ MỤC GỐC", "SERIAL RUỘT", "MÃ DÀI TÊN FILE", "NGÀY TÊN FILE", "NGÀY ẢNH TIMEMARK", "GIAI ĐOẠN", "KẾT QUẢ TT60", "CẢNH BÁO QC", "TÊN FILE", "VĨ ĐỘ", "KINH ĐỘ"];
             applyHeaderAndAutoFilter(ws4, h4, (h) => {
                 if (h === "KẾT QUẢ TT60" || h === "CẢNH BÁO QC") return fillHeaderOrange;
-                if (h.includes("THƯ MỤC") || h === "MÃ DÀI TÊN FILE" || h === "NGÀY TÊN FILE") return fillHeaderTeal;
+                if (h.includes("THƯ MỤC") || h === "MÃ DÀI TÊN FILE" || h === "NGÀY TÊN FILE" || h === "NGÀY ẢNH TIMEMARK" || h === "VĨ ĐỘ" || h === "KINH ĐỘ") return fillHeaderTeal;
                 return fillHeaderBlue;
             });
 
             dsNopThua.forEach((r, i) => {
+                const vLat4 = (r.VI_DO !== "" && r.VI_DO !== undefined && !isNaN(Number(r.VI_DO))) ? Number(r.VI_DO) : "";
+                const vLon4 = (r.KINH_DO !== "" && r.KINH_DO !== undefined && !isNaN(Number(r.KINH_DO))) ? Number(r.KINH_DO) : "";
                 const row = ws4.addRow([
                     i + 1, r.DOI, String(r.NHOM), r.NGUOI_CAI, r.THU_MUC_GOC,
                     String(r.SERIAL_RUOT), String(r.MA_DAI_TEN_FILE), r.NGAY_TEN_FILE,
-                    r.GIAI_DOAN, r.KET_QUA_TT60, r.CHI_TIET_LOI_QC, r.TEN_FILE
+                    r.NGAY_ANH_TIMEMARK || "", r.GIAI_DOAN, r.KET_QUA_TT60, r.CHI_TIET_LOI_QC, r.TEN_FILE,
+                    vLat4, vLon4
                 ]);
                 const isDat = String(r.KET_QUA_TT60 || "").includes("ĐẠT");
                 row.eachCell({ includeEmpty: true }, (cell, c) => {
@@ -4067,21 +4477,24 @@ async function xuatExcelDoiSoatTienDo() {
                         cell.value = (cell.value === undefined || cell.value === null) ? "" : String(cell.value);
                         cell.numFmt = "@";
                     }
+                    if ((c === 14 || c === 15) && typeof cell.value === "number") {
+                        cell.numFmt = "0.000000";
+                    }
                     cell.alignment = {
-                        horizontal: (c === 1 || c === 3 || c === 8 || c === 9 || c === 10) ? "center" : "left",
+                        horizontal: (c === 1 || c === 3 || c === 8 || c === 9 || c === 10 || c === 11 || c === 14 || c === 15) ? "center" : "left",
                         vertical: "middle",
-                        wrapText: (c === 11)
+                        wrapText: (c === 12)
                     };
-                    if (c === 10) {
+                    if (c === 11) {
                         cell.fill = isDat ? fillOk : fillErr;
                         cell.font = isDat ? fontOk : fontErr;
-                    } else if (c === 11 && r.CHI_TIET_LOI_QC) {
+                    } else if (c === 12 && r.CHI_TIET_LOI_QC) {
                         cell.fill = fillWarnSoft;
                         cell.font = fontWarnDetail;
                     }
                 });
             });
-            setColWidths(ws4, [7, 18, 15, 24, 36, 16, 21, 15, 13, 28, 42, 36]);
+            setColWidths(ws4, [7, 18, 15, 24, 36, 16, 21, 15, 20, 13, 28, 42, 36, 14, 14]);
 
             const buffer = await wb.xlsx.writeBuffer();
             const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -4108,6 +4521,1357 @@ async function xuatExcelDoiSoatTienDo() {
     XLSX.utils.book_append_sheet(wb, ws1, "1_TONG_HOP_NGUOI_CAI");
     XLSX.writeFile(wb, fileName);
 }
+
+// =========================================================================
+// MODULE ẢNH TIMEMARK SAU CÀI (EXIF + BARCODE + OCR GPS/SERIAL + ZIP + EXCEL)
+// =========================================================================
+const tmState = {
+    items: [],            // { id, file, thumbUrl, exifLat, exifLon, exifTime, ocrLat, ocrLon, ocrTime, lat, lon, timeStr, timeMs, barcodeHits, ocrDigits, detectedSerial, matchMethod, matchConfidence, matchedPdfIndex, matchedPdfName, matchedSerial, matchedFolder, manualOverride }
+    filter: "all",
+    scanning: false,
+    runId: 0,
+    tesseractWorker: null,
+    zxingLoaded: false,
+    zxingFailed: false,
+    tesseractLoaded: false
+};
+
+// 1. Tải thư viện ngoài khi cần (Lazy-load: không làm chậm web lúc chỉ check PDF)
+const __tmScriptPromises = {};
+function taiScriptNgoai(urls) {
+    const key = urls[0];
+    if (__tmScriptPromises[key]) return __tmScriptPromises[key];
+    __tmScriptPromises[key] = new Promise((resolve, reject) => {
+        let idx = 0;
+        const thuTai = () => {
+            if (idx >= urls.length) { reject(new Error("Không tải được thư viện: " + urls[0])); return; }
+            const s = document.createElement("script");
+            s.src = urls[idx++];
+            s.async = true;
+            s.onload = () => resolve(true);
+            s.onerror = () => { s.remove(); thuTai(); };
+            document.head.appendChild(s);
+        };
+        thuTai();
+    });
+    return __tmScriptPromises[key];
+}
+
+async function damBaoZXing() {
+    if (window.ZXing && window.ZXing.BrowserMultiFormatReader) return true;
+    if (tmState.zxingFailed) return false;
+    try {
+        await taiScriptNgoai([
+            "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js",
+            "https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"
+        ]);
+        tmState.zxingLoaded = Boolean(window.ZXing && window.ZXing.BrowserMultiFormatReader);
+        return tmState.zxingLoaded;
+    } catch (e) {
+        tmState.zxingFailed = true;
+        return false;
+    }
+}
+
+async function layTesseractWorker() {
+    if (tmState.tesseractWorker) return tmState.tesseractWorker;
+    if (!window.Tesseract) {
+        await taiScriptNgoai([
+            "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+            "https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"
+        ]);
+    }
+    if (!window.Tesseract) throw new Error("Không tải được Tesseract.js");
+    const worker = await window.Tesseract.createWorker("eng");
+    tmState.tesseractWorker = worker;
+    tmState.tesseractLoaded = true;
+    return worker;
+}
+
+// 2. Bộ đọc EXIF thuần JS (0 phụ thuộc, tốc độ <1ms/ảnh) cho ảnh gốc / HD / Drive / ZIP
+function docExifJpeg(arrayBuffer) {
+    const out = { lat: "", lon: "", timeStr: "", timeMs: null };
+    try {
+        const view = new DataView(arrayBuffer);
+        if (view.byteLength < 12 || view.getUint16(0, false) !== 0xFFD8) return out;
+
+        let offset = 2;
+        const len = view.byteLength;
+        while (offset + 4 < len) {
+            if (view.getUint8(offset) !== 0xFF) break;
+            const marker = view.getUint8(offset + 1);
+            offset += 2;
+            if (marker === 0xD9 || marker === 0xDA) break;
+            if (offset + 2 > len) break;
+            const segLen = view.getUint16(offset, false);
+            if (marker === 0xE1 && offset + 10 < len) {
+                // Kiểm tra header "Exif\0\0"
+                if (view.getUint32(offset + 2, false) === 0x45786966 && view.getUint16(offset + 6, false) === 0x0000) {
+                    const tiffStart = offset + 8;
+                    const little = view.getUint16(tiffStart, false) === 0x4949;
+                    if (view.getUint16(tiffStart + 2, little) !== 0x002A) return out;
+                    const ifd0Off = view.getUint32(tiffStart + 4, little);
+
+                    const readAscii = (valOff, count) => {
+                        let s = "";
+                        const pos = count <= 4 ? valOff : (tiffStart + view.getUint32(valOff, little));
+                        if (pos < 0 || pos + count > len) return "";
+                        for (let i = 0; i < count; i++) {
+                            const ch = view.getUint8(pos + i);
+                            if (ch === 0) break;
+                            s += String.fromCharCode(ch);
+                        }
+                        return s.trim();
+                    };
+
+                    const readRationals = (valOff, count) => {
+                        const pos = tiffStart + view.getUint32(valOff, little);
+                        const vals = [];
+                        for (let i = 0; i < count; i++) {
+                            const p = pos + i * 8;
+                            if (p + 8 > len) return null;
+                            const num = view.getUint32(p, little);
+                            const den = view.getUint32(p + 4, little);
+                            vals.push(den ? (num / den) : 0);
+                        }
+                        return vals;
+                    };
+
+                    const parseIFD = (dirOff) => {
+                        const map = {};
+                        const abs = tiffStart + dirOff;
+                        if (abs + 2 > len) return map;
+                        const entries = view.getUint16(abs, little);
+                        for (let i = 0; i < entries; i++) {
+                            const ePos = abs + 2 + i * 12;
+                            if (ePos + 12 > len) break;
+                            const tag = view.getUint16(ePos, little);
+                            const type = view.getUint16(ePos + 2, little);
+                            const count = view.getUint32(ePos + 4, little);
+                            map[tag] = { type, count, valOff: ePos + 8 };
+                        }
+                        return map;
+                    };
+
+                    const ifd0 = parseIFD(ifd0Off);
+                    let rawDt = "";
+                    if (ifd0[0x0132]) rawDt = readAscii(ifd0[0x0132].valOff, ifd0[0x0132].count);
+
+                    if (ifd0[0x8769]) {
+                        const exifIfdOff = view.getUint32(ifd0[0x8769].valOff, little);
+                        const exifIfd = parseIFD(exifIfdOff);
+                        if (exifIfd[0x9003]) rawDt = readAscii(exifIfd[0x9003].valOff, exifIfd[0x9003].count) || rawDt;
+                        else if (exifIfd[0x9004]) rawDt = readAscii(exifIfd[0x9004].valOff, exifIfd[0x9004].count) || rawDt;
+                    }
+
+                    if (rawDt) {
+                        const dm = rawDt.match(/(\d{4})[:\-](\d{2})[:\-](\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+                        if (dm) {
+                            const yr = Number(dm[1]), mo = Number(dm[2]), dy = Number(dm[3]);
+                            const hr = Number(dm[4]), mn = Number(dm[5]), sc = Number(dm[6] || 0);
+                            out.timeStr = `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr} ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
+                            out.timeMs = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
+                        }
+                    }
+
+                    if (ifd0[0x8825]) {
+                        const gpsIfdOff = view.getUint32(ifd0[0x8825].valOff, little);
+                        const gpsIfd = parseIFD(gpsIfdOff);
+                        if (gpsIfd[0x0002] && gpsIfd[0x0004]) {
+                            const latRef = gpsIfd[0x0001] ? readAscii(gpsIfd[0x0001].valOff, gpsIfd[0x0001].count) : "N";
+                            const lonRef = gpsIfd[0x0003] ? readAscii(gpsIfd[0x0003].valOff, gpsIfd[0x0003].count) : "E";
+                            const latDms = readRationals(gpsIfd[0x0002].valOff, 3);
+                            const lonDms = readRationals(gpsIfd[0x0004].valOff, 3);
+                            if (latDms && lonDms) {
+                                let lat = latDms[0] + latDms[1] / 60 + latDms[2] / 3600;
+                                let lon = lonDms[0] + lonDms[1] / 60 + lonDms[2] / 3600;
+                                if (latRef.toUpperCase() === "S") lat = -lat;
+                                if (lonRef.toUpperCase() === "W") lon = -lon;
+                                if (!isNaN(lat) && !isNaN(lon) && (Math.abs(lat) > 0.01 || Math.abs(lon) > 0.01) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+                                    out.lat = lat.toFixed(6);
+                                    out.lon = lon.toFixed(6);
+                                }
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+            if (segLen < 2) break;
+            offset += segLen;
+        }
+    } catch (e) {}
+    return out;
+}
+
+// 3. Tiện ích xử lý ảnh trên Canvas: tìm dải trắng EVNHANOI, cắt vùng Timemark & mặt công tơ
+function taiAnhVaoElement(url) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+    });
+}
+
+function timViTriChanTrangEVN(ctx, w, h) {
+    // Dò 16% dưới cùng tìm dải nền trắng EVNHANOI (độ sáng trung bình > 235)
+    const startY = Math.floor(h * 0.84);
+    const bandH = h - startY;
+    if (bandH <= 4) return h;
+    const data = ctx.getImageData(0, startY, w, bandH).data;
+    let footerStart = h;
+    let consecutiveWhite = 0;
+    for (let y = bandH - 1; y >= 0; y--) {
+        let sum = 0;
+        const step = Math.max(1, Math.floor(w / 60));
+        let cnt = 0;
+        for (let x = 0; x < w; x += step) {
+            const idx = (y * w + x) * 4;
+            sum += (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+            cnt++;
+        }
+        const mean = sum / (cnt || 1);
+        if (mean > 232) {
+            consecutiveWhite++;
+            if (consecutiveWhite >= 3) footerStart = startY + y;
+        } else {
+            if (consecutiveWhite >= Math.max(8, Math.floor(h * 0.03))) break;
+            consecutiveWhite = 0;
+            footerStart = h;
+        }
+    }
+    return footerStart;
+}
+
+function taoCanvasCatVaXuLy(srcCanvas, sx, sy, sw, sh, scale, mode) {
+    const cw = Math.max(10, Math.round(sw * scale));
+    const ch = Math.max(10, Math.round(sh * scale));
+    const c = document.createElement("canvas");
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, cw, ch);
+
+    if (mode === "white_text_invert" || mode === "contrast" || mode === "invert_contrast") {
+        const imgData = ctx.getImageData(0, 0, cw, ch);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+            let gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            if (mode === "white_text_invert") {
+                // Chữ trắng trên nền tối Timemark -> chữ đen sắc nét trên nền trắng tinh
+                let v = 255 - gray;
+                v = v < 95 ? 0 : (v > 170 ? 255 : Math.round((v - 95) * (255 / 75)));
+                d[i] = d[i + 1] = d[i + 2] = v;
+            } else if (mode === "contrast") {
+                let v = Math.min(255, Math.max(0, Math.round((gray - 128) * 1.65 + 128)));
+                d[i] = d[i + 1] = d[i + 2] = v;
+            } else if (mode === "invert_contrast") {
+                let inv = 255 - gray;
+                let v = Math.min(255, Math.max(0, Math.round((inv - 128) * 1.75 + 128)));
+                d[i] = d[i + 1] = d[i + 2] = v;
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+    }
+    return c;
+}
+
+// 4. Bộ phân tích Tọa độ GPS & Thời gian từ text OCR vùng Timemark
+function phanTichToaDoTuText(rawText) {
+    const res = { lat: "", lon: "" };
+    if (!rawText) return res;
+    let txt = String(rawText)
+        .replace(/[|]/g, "1")
+        .replace(/[Oo](?=\d)/g, "0")
+        .replace(/(\d),(\d{4,7})/g, "$1.$2")
+        .replace(/\s+/g, " ");
+
+    // Mẫu 1: Có dấu chấm thập phân rõ ràng (vd: 20.882153°N, 105.782435°E)
+    let m = txt.match(/\b([1-2]?\d\.\d{3,7})[^0-9\-]{0,8}(1\d{2}\.\d{3,7})\b/);
+    if (!m) {
+        // Mẫu tổng quát toàn cầu: lat (1-2 số + . + 4-7 số) và lon (2-3 số + . + 4-7 số)
+        m = txt.match(/\b(-?\d{1,2}\.\d{4,7})\s*[°ºo0\*]?\s*[NSns]?\s*[,;\s]+\s*(-?\d{1,3}\.\d{4,7})\b/);
+    }
+    if (!m) {
+        // Mẫu dự phòng khi OCR làm rớt dấu chấm ở tọa độ Việt Nam (vd: 20882153 ... 105782435)
+        const mNoDot = txt.match(/\b(2[0-3]|1\d|0?[89])(\d{5,6})[^0-9]{1,8}(10[2-9])(\d{5,6})\b/);
+        if (mNoDot) {
+            m = [mNoDot[0], `${mNoDot[1]}.${mNoDot[2]}`, `${mNoDot[3]}.${mNoDot[4]}`];
+        }
+    }
+    if (m) {
+        const lat = parseFloat(m[1]);
+        const lon = parseFloat(m[2]);
+        if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+            res.lat = lat.toFixed(6);
+            res.lon = lon.toFixed(6);
+        }
+    }
+    return res;
+}
+
+function phanTichThoiGianTimemark(rawText) {
+    const res = { timeStr: "", timeMs: null };
+    if (!rawText) return res;
+    const txt = String(rawText).replace(/\s+/g, " ");
+    // Dạng chuẩn Timemark VN: 22/12/2026 10:29 hoặc 22-12-2026 10:29:15
+    let m = txt.match(/\b([0-3]?\d)[\/\-\.]([01]?\d)[\/\-\.](20\d{2})\s+([0-2]?\d)[:\.]([0-5]\d)(?:[:\.]([0-5]\d))?/);
+    if (m) {
+        const dy = parseInt(m[1], 10), mo = parseInt(m[2], 10), yr = parseInt(m[3], 10);
+        const hr = parseInt(m[4], 10), mn = parseInt(m[5], 10), sc = parseInt(m[6] || "0", 10);
+        if (dy >= 1 && dy <= 31 && mo >= 1 && mo <= 12 && hr <= 23 && mn <= 59) {
+            res.timeStr = `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr} ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
+            res.timeMs = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
+            return res;
+        }
+    }
+    // Dạng tên file Timemark: Timemark_20261222_102915 hoặc 2026-12-22_10-29-15
+    m = txt.match(/(20\d{2})[\-_]?([01]\d)[\-_]?([0-3]\d)[\s_\-T]([0-2]\d)[\-_:]?([0-5]\d)(?:[\-_:]?([0-5]\d))?/);
+    if (m) {
+        const yr = parseInt(m[1], 10), mo = parseInt(m[2], 10), dy = parseInt(m[3], 10);
+        const hr = parseInt(m[4], 10), mn = parseInt(m[5], 10), sc = parseInt(m[6] || "0", 10);
+        if (dy >= 1 && dy <= 31 && mo >= 1 && mo <= 12 && hr <= 23 && mn <= 59) {
+            res.timeStr = `${String(dy).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${yr} ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")}`;
+            res.timeMs = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
+        }
+    }
+    return res;
+}
+
+function parsePdfDateTimeMs(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return null;
+    return Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+}
+
+// 5. Quét mã vạch 2 lớp: Native BarcodeDetector -> Dự phòng ZXing-JS
+async function quetMaVachTrenCanvas(fullCanvas, meterCanvas, meterCanvas2x) {
+    const hits = [];
+    const pushVal = (v) => {
+        const clean = String(v || "").replace(/[^0-9]/g, "");
+        if (clean.length >= 6 && !hits.includes(clean)) hits.push(clean);
+    };
+
+    if (typeof window.BarcodeDetector === "function") {
+        try {
+            const det = new window.BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "itf", "codabar", "code_93"] });
+            for (const c of [fullCanvas, meterCanvas, meterCanvas2x]) {
+                try {
+                    const res = await det.detect(c);
+                    if (Array.isArray(res)) res.forEach(b => pushVal(b.rawValue));
+                    if (hits.length > 0) return hits;
+                } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
+    // Dự phòng ZXing nếu trình duyệt không hỗ trợ BarcodeDetector hoặc quét trượt
+    const okZx = await damBaoZXing();
+    if (okZx) {
+        try {
+            const reader = new window.ZXing.BrowserMultiFormatReader();
+            for (const c of [meterCanvas, meterCanvas2x]) {
+                try {
+                    const res = reader.decodeFromCanvas(c);
+                    if (res && res.getText) pushVal(res.getText());
+                    if (hits.length > 0) return hits;
+                } catch (e) {}
+            }
+        } catch (e) {}
+    }
+    return hits;
+}
+
+// 6. Xây dựng từ điển PDF ưu tiên file SAU cài để ghép ảnh siêu chính xác
+function xayDungTuDienPdfSau() {
+    const ds = Array.isArray(banGhiHoanThien) ? banGhiHoanThien : [];
+    const list = [];
+    const exactMap = new Map(); // key -> array of candidate indices
+
+    const addKey = (k, pdfIdx) => {
+        if (!k || k.length < 6) return;
+        if (!exactMap.has(k)) exactMap.set(k, []);
+        const arr = exactMap.get(k);
+        if (!arr.includes(pdfIdx)) arr.push(pdfIdx);
+    };
+
+    ds.forEach((d, idx) => {
+        const meta = layMetaAnToan(d);
+        const sRaw = String(d.serial || "").replace(/\D/g, "");
+        const sNoZero = sRaw.replace(/^0+/, "");
+        const maDai = String(meta.ma_dai || "").replace(/\D/g, "");
+        const baseName = String(d.file_name || "").replace(/\.[^.]+$/, "");
+        const isSau = (d.giai_doan === "SAU");
+        const timeMs = parsePdfDateTimeMs(d.ngay_lap_trinh);
+
+        const cand = {
+            pdfIdx: idx,
+            record: d,
+            fileName: d.file_name || "",
+            baseName,
+            serial: sRaw,
+            serialNoZero: sNoZero,
+            last8: (sNoZero.length >= 8 ? sNoZero.slice(-8) : (maDai.length >= 8 ? maDai.slice(-8) : sNoZero)),
+            maDai,
+            isSau,
+            timeMs,
+            ngayLapTrinh: d.ngay_lap_trinh || "",
+            thuMuc: meta.thu_muc_goc || ""
+        };
+        list.push(cand);
+
+        if (sRaw.length >= 6) addKey(sRaw, idx);
+        if (sNoZero.length >= 6) addKey(sNoZero, idx);
+        if (cand.last8 && cand.last8.length >= 7) addKey(cand.last8, idx);
+        if (maDai.length >= 8) {
+            addKey(maDai, idx);
+            [8, 9, 10, 12].forEach(n => { if (maDai.length >= n) addKey(maDai.slice(-n), idx); });
+        }
+    });
+
+    // Sắp xếp ưu tiên file SAU cài lên trước trong cùng 1 mã Serial
+    exactMap.forEach((arr) => {
+        arr.sort((ia, ib) => {
+            const a = list[ia], b = list[ib];
+            if (a.isSau !== b.isSau) return a.isSau ? -1 : 1;
+            return (b.timeMs || 0) - (a.timeMs || 0);
+        });
+    });
+
+    return { list, exactMap };
+}
+
+function khoangCachLevenshtein(a, b) {
+    if (a === b) return 0;
+    const m = a.length, n = b.length;
+    if (Math.abs(m - n) > 2) return 99;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+        const cur = [i];
+        for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        }
+        prev = cur;
+    }
+    return prev[n];
+}
+
+function timUngVienPdfTuChuoiSo(digitStrings, dictPdf) {
+    if (!digitStrings || !digitStrings.length || !dictPdf.list.length) return null;
+
+    // 1. Khớp chính xác (Exact match hoặc chứa nhau trên >= 8 số cuối)
+    for (const raw of digitStrings) {
+        const s = String(raw || "").replace(/\D/g, "");
+        if (s.length < 7) continue;
+        const sNoZero = s.replace(/^0+/, "");
+        const keys = [s, sNoZero];
+        if (s.length >= 8) keys.push(s.slice(-8));
+        if (s.length >= 10) keys.push(s.slice(-10));
+        for (const k of keys) {
+            const hit = dictPdf.exactMap.get(k);
+            if (hit && hit.length > 0) {
+                return { pdfIdx: hit[0], exact: true, matchedDigits: k };
+            }
+        }
+    }
+
+    // 2. Khớp gần đúng (lệch tối đa 1 chữ số trên 8 số cuối — xử lý khi OCR nhầm 1 số do lóa kính)
+    let bestCand = null;
+    let secondBestDist = 99;
+    let bestDist = 99;
+    let bestDigits = "";
+
+    const sauCands = dictPdf.list.filter(c => c.isSau && c.last8 && c.last8.length >= 8);
+    const pool = sauCands.length > 0 ? sauCands : dictPdf.list.filter(c => c.last8 && c.last8.length >= 8);
+
+    for (const raw of digitStrings) {
+        const s = String(raw || "").replace(/\D/g, "");
+        if (s.length < 8) continue;
+        const sub8 = s.slice(-8);
+        for (const c of pool) {
+            const dist = khoangCachLevenshtein(sub8, c.last8);
+            if (dist <= 1) {
+                if (dist < bestDist) {
+                    secondBestDist = bestDist;
+                    bestDist = dist;
+                    bestCand = c;
+                    bestDigits = sub8;
+                } else if (bestCand && c.pdfIdx !== bestCand.pdfIdx && dist <= secondBestDist) {
+                    secondBestDist = dist;
+                }
+            }
+        }
+    }
+
+    if (bestCand && bestDist === 1 && secondBestDist > 1) {
+        return { pdfIdx: bestCand.pdfIdx, exact: false, matchedDigits: bestDigits };
+    }
+    return null;
+}
+
+function rutTrichChuoiSoTuOcr(text) {
+    if (!text) return [];
+    // Sửa các ký tự OCR hay nhìn nhầm trong chuỗi số công tơ
+    const cleaned = String(text)
+        .replace(/(\d)[Oo](\d)/g, "$10$2")
+        .replace(/(\d)[Il|](\d)/g, "$11$2")
+        .replace(/(\d)[Ss](\d)/g, "$15$2");
+    const rawMatches = cleaned.match(/\d[\d\s\-]{5,18}\d/g) || [];
+    const out = [];
+    for (const m of rawMatches) {
+        const d = m.replace(/\D/g, "");
+        // Bỏ qua SĐT 10 số bắt đầu 09/08/03/07/05 hoặc chuỗi ngày ddMMyyyy
+        if (d.length < 7 || d.length > 18) continue;
+        if (d.length === 10 && /^0[35789]/.test(d)) continue;
+        if (d.length === 8 && /^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])20\d{2}$/.test(d)) continue;
+        if (!out.includes(d)) out.push(d);
+    }
+    return out;
+}
+
+// 7. Quét 1 ảnh Timemark theo kiến trúc 3 tầng (EXIF -> Barcode -> Crop Timemark OCR -> Meter Face OCR)
+async function quetMotAnhTimemark(item, dictPdf) {
+    const arrBuf = await item.file.arrayBuffer();
+    const exif = docExifJpeg(arrBuf);
+    item.exifLat = exif.lat;
+    item.exifLon = exif.lon;
+    item.exifTime = exif.timeStr;
+    item.exifTimeMs = exif.timeMs;
+
+    // Kiểm tra nhanh tên file ảnh xem đã chứa Serial khớp PDF chưa
+    const fnDigits = (item.file.name.replace(/\.[^.]+$/, "").match(/\d{7,}/g) || [])
+        .filter(d => !(d.length === 8 && /^(20\d{6}|[0-3]\d[01]\d20\d{2})$/.test(d)));
+    item.filenameDigits = fnDigits;
+
+    // Giờ từ tên file Timemark (nếu EXIF bị mất)
+    const fnTime = phanTichThoiGianTimemark(item.file.name);
+
+    const img = await taiAnhVaoElement(item.thumbUrl);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+
+    const fullCanvas = document.createElement("canvas");
+    fullCanvas.width = w;
+    fullCanvas.height = h;
+    const fullCtx = fullCanvas.getContext("2d", { willReadFrequently: true });
+    fullCtx.drawImage(img, 0, 0, w, h);
+
+    // Vùng mặt công tơ (20% -> 78% chiều cao) để quét mã vạch & OCR Serial
+    const mX = Math.floor(w * 0.04);
+    const mY = Math.floor(h * 0.20);
+    const mW = Math.floor(w * 0.92);
+    const mH = Math.floor(h * 0.58);
+    const meterScale = Math.min(2.5, Math.max(1.2, 1050 / Math.max(1, mW)));
+    const meterCanvas = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, 1.0, "none");
+    const meterCanvasContrast = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, meterScale, "contrast");
+
+    // TẦNG 1: Quét Mã vạch (Barcode)
+    item.barcodeHits = await quetMaVachTrenCanvas(fullCanvas, meterCanvas, meterCanvasContrast);
+
+    // TẦNG 2A: Đọc vùng Timemark (Góc dưới trái) nếu EXIF chưa có đủ GPS & Giờ chụp
+    item.ocrLat = "";
+    item.ocrLon = "";
+    item.ocrTime = "";
+    item.ocrTimeMs = null;
+
+    const canOcrTimemark = !item.exifLat || !item.exifLon || !item.exifTimeMs;
+    const daCoSerialChacChan = (item.barcodeHits.length > 0 && timUngVienPdfTuChuoiSo(item.barcodeHits, dictPdf)?.exact)
+        || (fnDigits.length > 0 && timUngVienPdfTuChuoiSo(fnDigits, dictPdf)?.exact);
+
+    if (canOcrTimemark || !daCoSerialChacChan) {
+        try {
+            const worker = await layTesseractWorker();
+            if (canOcrTimemark) {
+                const footerY = timViTriChanTrangEVN(fullCtx, w, h);
+                const tmH = Math.floor(h * 0.19);
+                const tmY = Math.max(0, footerY - tmH);
+                const tmW = Math.floor(w * 0.74);
+                const tmScale = Math.min(3.5, Math.max(2.0, 950 / Math.max(1, tmW)));
+                const tmCanvas = taoCanvasCatVaXuLy(fullCanvas, 0, tmY, tmW, footerY - tmY, tmScale, "white_text_invert");
+                const { data: tmOcr } = await worker.recognize(tmCanvas);
+                const gps = phanTichToaDoTuText(tmOcr.text);
+                const tmDt = phanTichThoiGianTimemark(tmOcr.text);
+                item.ocrLat = gps.lat;
+                item.ocrLon = gps.lon;
+                item.ocrTime = tmDt.timeStr;
+                item.ocrTimeMs = tmDt.timeMs;
+            }
+
+            // TẦNG 2B: OCR mặt công tơ nếu Barcode & Tên file chưa chốt được Serial
+            item.ocrDigits = [];
+            if (!daCoSerialChacChan) {
+                // Lượt 1: Chữ đen nền sáng (Vinasino, HHM, DTS27...)
+                const { data: mOcr1 } = await worker.recognize(meterCanvasContrast);
+                item.ocrDigits = rutTrichChuoiSoTuOcr(mOcr1.text);
+                const hit1 = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf);
+
+                // Lượt 2: Đảo màu cho chữ trắng nền tối (Gelex ME-42...) nếu lượt 1 chưa ăn chính xác
+                if (!hit1 || !hit1.exact) {
+                    const meterInv = taoCanvasCatVaXuLy(fullCanvas, mX, mY, mW, mH, meterScale, "invert_contrast");
+                    const { data: mOcr2 } = await worker.recognize(meterInv);
+                    const d2 = rutTrichChuoiSoTuOcr(mOcr2.text);
+                    d2.forEach(x => { if (!item.ocrDigits.includes(x)) item.ocrDigits.push(x); });
+                }
+            }
+        } catch (err) {
+            console.warn("Lỗi OCR ảnh Timemark:", item.file.name, err);
+        }
+    }
+
+    // Chốt Tọa độ & Thời gian cuối cùng (ưu tiên EXIF -> Timemark OCR -> Tên file)
+    if (!item.manualCoords) {
+        item.lat = item.exifLat || item.ocrLat || "";
+        item.lon = item.exifLon || item.ocrLon || "";
+    }
+    // Chỉ dùng ngày từ EXIF gốc hoặc OCR Timemark in trên mặt ảnh để soi găm hàng (không dùng ngày tên file ảnh)
+    item.trustedTimeStr = item.exifTime || item.ocrTime || "";
+    item.trustedTimeMs = item.exifTimeMs || item.ocrTimeMs || null;
+    item.trustedTimeSource = item.exifTime ? "EXIF gốc" : (item.ocrTime ? "OCR Timemark" : "");
+    item.timeStr = item.trustedTimeStr || fnTime.timeStr || "";
+    item.timeMs = item.trustedTimeMs || fnTime.timeMs || null;
+}
+
+// 8. Thuật toán ghép tất cả ảnh Timemark với danh sách PDF hiện tại + Gắn tọa độ vào banGhiHoanThien
+function dongBoAnhTimemarkVoiPdf() {
+    const dictPdf = xayDungTuDienPdfSau();
+    const usedPdfIdxs = new Set();
+
+    // Ghi nhận trước các ảnh đã được anh ghép tay (khóa cứng không ghi đè)
+    tmState.items.forEach(item => {
+        if (item.manualOverride && item.matchedPdfIndex !== null) {
+            const cand = dictPdf.list.find(c => c.fileName === item.matchedPdfName);
+            if (cand) {
+                item.matchedPdfIndex = cand.pdfIdx;
+                item.matchedSerial = cand.serial;
+                item.matchedFolder = cand.thuMuc;
+                usedPdfIdxs.add(cand.pdfIdx);
+            } else {
+                item.manualOverride = false;
+                item.matchedPdfIndex = null;
+                item.matchedPdfName = "";
+            }
+        }
+    });
+
+    // Vòng 1: Khớp theo Mã vạch -> Tên file -> OCR mặt công tơ (chính xác)
+    tmState.items.forEach(item => {
+        if (item.manualOverride) return;
+        item.matchedPdfIndex = null;
+        item.matchedPdfName = "";
+        item.matchedSerial = "";
+        item.matchedFolder = "";
+        item.detectedSerial = "";
+        item.matchMethod = "";
+        item.matchConfidence = "unmatched";
+
+        // 1a. Barcode
+        if (item.barcodeHits && item.barcodeHits.length > 0) {
+            item.detectedSerial = item.barcodeHits[0];
+            const hit = timUngVienPdfTuChuoiSo(item.barcodeHits, dictPdf);
+            if (hit) {
+                const c = dictPdf.list[hit.pdfIdx];
+                item.matchedPdfIndex = c.pdfIdx;
+                item.matchedPdfName = c.fileName;
+                item.matchedSerial = c.serial;
+                item.matchedFolder = c.thuMuc;
+                item.detectedSerial = hit.matchedDigits;
+                item.matchMethod = "📊 Mã vạch (Barcode)";
+                item.matchConfidence = "matched";
+                usedPdfIdxs.add(c.pdfIdx);
+                return;
+            }
+        }
+
+        // 1b. Tên file ảnh đã có sẵn Serial
+        if (item.filenameDigits && item.filenameDigits.length > 0) {
+            const hitFn = timUngVienPdfTuChuoiSo(item.filenameDigits, dictPdf);
+            if (hitFn && hitFn.exact) {
+                const c = dictPdf.list[hitFn.pdfIdx];
+                item.matchedPdfIndex = c.pdfIdx;
+                item.matchedPdfName = c.fileName;
+                item.matchedSerial = c.serial;
+                item.matchedFolder = c.thuMuc;
+                item.detectedSerial = hitFn.matchedDigits;
+                item.matchMethod = "📄 Tên file ảnh";
+                item.matchConfidence = "matched";
+                usedPdfIdxs.add(c.pdfIdx);
+                return;
+            }
+        }
+
+        // 1c. OCR mặt công tơ
+        if (item.ocrDigits && item.ocrDigits.length > 0) {
+            if (!item.detectedSerial) item.detectedSerial = item.ocrDigits[0];
+            const hitOcr = timUngVienPdfTuChuoiSo(item.ocrDigits, dictPdf);
+            if (hitOcr) {
+                const c = dictPdf.list[hitOcr.pdfIdx];
+                item.matchedPdfIndex = c.pdfIdx;
+                item.matchedPdfName = c.fileName;
+                item.matchedSerial = c.serial;
+                item.matchedFolder = c.thuMuc;
+                item.detectedSerial = hitOcr.matchedDigits;
+                item.matchMethod = hitOcr.exact ? "🔎 OCR Số công tơ" : "🔎 OCR Gần đúng (lệch 1 số)";
+                item.matchConfidence = hitOcr.exact ? "matched" : "suggested";
+                usedPdfIdxs.add(c.pdfIdx);
+                return;
+            }
+        }
+    });
+
+    // Vòng 2: Khớp dự phòng bằng Giờ Timemark với Giờ lập trình trong ruột PDF SAU cài (cho ảnh lóa kính)
+    const sauUnmatched = dictPdf.list.filter(c => (c.isSau || !dictPdf.list.some(x => x.isSau)) && !usedPdfIdxs.has(c.pdfIdx) && c.timeMs);
+    tmState.items.forEach(item => {
+        if (item.manualOverride || item.matchedPdfIndex !== null || !item.timeMs) return;
+        const cands = [];
+        for (const c of sauUnmatched) {
+            if (usedPdfIdxs.has(c.pdfIdx)) continue;
+            const diffMin = (item.timeMs - c.timeMs) / 60000;
+            // Ảnh chụp sau cài thường nằm trong khoảng -3 phút đến +12 phút quanh giờ lập trình PDF
+            if (diffMin >= -3 && diffMin <= 12) {
+                cands.push({ c, diffMin, absDiff: Math.abs(diffMin) });
+            }
+        }
+        cands.sort((a, b) => a.absDiff - b.absDiff);
+        if (cands.length > 0) {
+            const best = cands[0];
+            const isUnique = (cands.length === 1) || (cands[1].absDiff - best.absDiff >= 3);
+            if (isUnique) {
+                item.matchedPdfIndex = best.c.pdfIdx;
+                item.matchedPdfName = best.c.fileName;
+                item.matchedSerial = best.c.serial;
+                item.matchedFolder = best.c.thuMuc;
+                const dau = best.diffMin >= 0 ? "+" : "";
+                item.matchMethod = `🕒 Giờ Timemark (${dau}${Math.round(best.diffMin)} phút)`;
+                item.matchConfidence = "suggested";
+                usedPdfIdxs.add(best.c.pdfIdx);
+            }
+        }
+    });
+
+    // Gắn trực tiếp vi_do, kinh_do & ngay_anh_timemark (EXIF/OCR) vào từng bản ghi banGhiHoanThien
+    const coordBySerial = new Map();
+    const coordByFile = new Map();
+    tmState.items.forEach(item => {
+        if (!item.lat && !item.lon && !item.trustedTimeStr) return;
+        const obj = {
+            vi_do: item.lat || "",
+            kinh_do: item.lon || "",
+            ngay_anh: item.trustedTimeStr || "",
+            nguon_ngay_anh: item.trustedTimeSource || ""
+        };
+        if (item.matchedPdfName) coordByFile.set(item.matchedPdfName, obj);
+        if (item.matchedSerial) {
+            taoCacKhoaSerial(item.matchedSerial).forEach(k => coordBySerial.set(k, obj));
+            if (item.matchedSerial.length >= 8) coordBySerial.set(item.matchedSerial.slice(-8), obj);
+        } else if (item.detectedSerial && item.detectedSerial.length >= 7) {
+            taoCacKhoaSerial(item.detectedSerial).forEach(k => coordBySerial.set(k, obj));
+            if (item.detectedSerial.length >= 8) coordBySerial.set(item.detectedSerial.slice(-8), obj);
+        }
+    });
+    window.__TM_COORD_BY_FILE__ = coordByFile;
+    window.__TM_COORD_BY_SERIAL__ = coordBySerial;
+
+    if (Array.isArray(banGhiHoanThien)) {
+        banGhiHoanThien.forEach(d => {
+            const meta = layMetaAnToan(d);
+            const gps = traCuuToaDoChoBanGhi(d, d.serial, meta.ma_dai);
+            d.vi_do = gps.vi_do;
+            d.kinh_do = gps.kinh_do;
+            d.ngay_anh_timemark = gps.ngay_anh || "";
+        });
+    }
+
+    capNhatGiaoDienTimemark();
+    renderBangAnhTimemark();
+}
+
+function traCuuToaDoChoBanGhi(rec, serialRaw = "", maDaiRaw = "") {
+    const empty = { vi_do: "", kinh_do: "", ngay_anh: "", nguon_ngay_anh: "" };
+    const byFile = window.__TM_COORD_BY_FILE__;
+    const bySer = window.__TM_COORD_BY_SERIAL__;
+    if (!byFile && !bySer) return empty;
+
+    if (rec && rec.file_name && byFile && byFile.has(rec.file_name)) {
+        return byFile.get(rec.file_name);
+    }
+    const candidates = [];
+    const pushKeys = (v) => {
+        const s = String(v || "").replace(/\D/g, "");
+        if (s.length < 6) return;
+        candidates.push(s, s.replace(/^0+/, ""), s.padStart(12, "0"));
+        if (s.length >= 8) candidates.push(s.slice(-8));
+    };
+    if (rec && rec.serial) pushKeys(rec.serial);
+    if (serialRaw) pushKeys(serialRaw);
+    if (maDaiRaw) pushKeys(maDaiRaw);
+
+    if (bySer) {
+        for (const k of candidates) {
+            if (bySer.has(k)) return bySer.get(k);
+        }
+    }
+    return empty;
+}
+
+// 9. Giao diện & sự kiện nạp / quét / duyệt / tải ZIP ảnh Timemark
+async function handleTimemarkFileUpload(e) {
+    const files = Array.from(e.target.files || []).filter(laFileAnhTimemark);
+    e.target.value = "";
+    if (files.length === 0) {
+        alert("⚠️ Không tìm thấy file ảnh (.jpg, .jpeg, .png, .webp) nào!");
+        return;
+    }
+    await napAnhTimemark(files, { replace: true });
+}
+
+async function napAnhTimemark(imgFiles, opts = {}) {
+    const files = Array.from(imgFiles || []).filter(laFileAnhTimemark);
+    if (files.length === 0) return;
+
+    if (opts.replace !== false) {
+        tmState.items.forEach(it => { try { URL.revokeObjectURL(it.thumbUrl); } catch (e) {} });
+        tmState.items = [];
+    }
+
+    files.forEach((f, idx) => {
+        tmState.items.push({
+            id: `tm_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            file: f,
+            thumbUrl: URL.createObjectURL(f),
+            exifLat: "", exifLon: "", exifTime: "", exifTimeMs: null,
+            ocrLat: "", ocrLon: "", ocrTime: "", ocrTimeMs: null,
+            lat: "", lon: "", timeStr: "", timeMs: null,
+            trustedTimeStr: "", trustedTimeMs: null, trustedTimeSource: "", 
+            barcodeHits: [], ocrDigits: [], filenameDigits: [],
+            detectedSerial: "", matchMethod: "", matchConfidence: "unmatched",
+            matchedPdfIndex: null, matchedPdfName: "", matchedSerial: "", matchedFolder: "",
+            manualOverride: false, manualCoords: false
+        });
+    });
+
+    await quetLaiToanBoAnhTimemark();
+}
+
+async function quetLaiToanBoAnhTimemark() {
+    if (tmState.items.length === 0) return;
+    const myRunId = ++tmState.runId;
+    tmState.scanning = true;
+
+    const progWrap = document.getElementById("tmProgressWrap");
+    const progText = document.getElementById("tmProgressText");
+    const progFill = document.getElementById("tmProgressFill");
+    if (progWrap) progWrap.style.display = "block";
+
+    const dictPdf = xayDungTuDienPdfSau();
+    const total = tmState.items.length;
+
+    for (let i = 0; i < total; i++) {
+        if (myRunId !== tmState.runId) return;
+        const it = tmState.items[i];
+        const pct = Math.round(((i + 1) / total) * 100);
+        if (progText) progText.innerHTML = `⏳ Đang đọc Mã vạch &amp; Tọa độ GPS Timemark: <b>${i + 1}/${total}</b> (${it.file.name})...`;
+        if (progFill) progFill.style.width = `${pct}%`;
+
+        await quetMotAnhTimemark(it, dictPdf);
+        await new Promise(r => setTimeout(r, 0));
+    }
+
+    if (myRunId !== tmState.runId) return;
+    tmState.scanning = false;
+    if (progWrap) progWrap.style.display = "none";
+
+    dongBoAnhTimemarkVoiPdf();
+    if (typeof capNhatThongKeTienDo === "function") capNhatThongKeTienDo();
+
+    // Tự mở bảng xem trước nếu có ảnh chưa khớp hoặc cần kiểm tra
+    const needReview = tmState.items.some(x => x.matchConfidence !== "matched");
+    const panel = document.getElementById("tmReviewPanel");
+    if (panel && (needReview || tmState.items.length <= 20)) {
+        panel.style.display = "block";
+    }
+}
+
+function capNhatGiaoDienTimemark() {
+    const stEl = document.getElementById("tmStatusText");
+    const btnZip = document.getElementById("btnTmDownloadZip");
+    const lblKeep = document.getElementById("lblTmKeepFolder");
+    const btnRev = document.getElementById("btnTmToggleReview");
+    const btnRes = document.getElementById("btnTmRescan");
+    const btnClr = document.getElementById("btnTmClear");
+    if (!stEl) return;
+
+    const total = tmState.items.length;
+    if (total === 0) {
+        stEl.innerHTML = `📸 <b>Ảnh Timemark Sau Cài (Tọa độ GPS + Mã vạch/OCR &amp; Đổi tên giống PDF):</b> Chưa nạp ảnh <i>(Kéo thả ảnh thẳng vào đây hoặc kéo chung thư mục với PDF)</i>`;
+        if (btnZip) btnZip.style.display = "none";
+        if (lblKeep) lblKeep.style.display = "none";
+        if (btnRev) btnRev.style.display = "none";
+        if (btnRes) btnRes.style.display = "none";
+        if (btnClr) btnClr.style.display = "none";
+        const panel = document.getElementById("tmReviewPanel");
+        if (panel) panel.style.display = "none";
+        return;
+    }
+
+    const cntMatched = tmState.items.filter(x => x.matchConfidence === "matched").length;
+    const cntSuggested = tmState.items.filter(x => x.matchConfidence === "suggested").length;
+    const cntUnmatched = tmState.items.filter(x => x.matchConfidence === "unmatched").length;
+    const cntGps = tmState.items.filter(x => x.lat && x.lon).length;
+    const cntReadyZip = cntMatched + cntSuggested;
+
+    stEl.innerHTML = `📸 <b>Ảnh Timemark (${total} ảnh):</b> `
+        + `<span style="color:#15803d;font-weight:700;">Khớp chắc chắn: ${cntMatched}</span> | `
+        + `<span style="color:#b45309;font-weight:700;">Cần kiểm tra: ${cntSuggested}</span> | `
+        + `<span style="color:#dc2626;font-weight:700;">Chưa khớp: ${cntUnmatched}</span> | `
+        + `<span style="color:#0369a1;font-weight:700;">Có GPS: ${cntGps}/${total}</span>`;
+
+    if (btnRev) { btnRev.style.display = "inline-flex"; btnRev.textContent = `👁️ Xem & Ghép tay (${total})`; }
+    if (btnRes) btnRes.style.display = "inline-flex";
+    if (btnClr) btnClr.style.display = "inline-flex";
+    if (btnZip) {
+        btnZip.style.display = cntReadyZip > 0 ? "inline-flex" : "none";
+        btnZip.textContent = `📦 Tải ZIP ${cntReadyZip} Ảnh Đã Đổi Tên`;
+    }
+    if (lblKeep) lblKeep.style.display = cntReadyZip > 0 ? "inline-flex" : "none";
+
+    const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    setTxt("tmCntAll", total);
+    setTxt("tmCntMatched", cntMatched);
+    setTxt("tmCntSuggested", cntSuggested);
+    setTxt("tmCntUnmatched", cntUnmatched);
+}
+
+function toggleTmReviewPanel() {
+    const p = document.getElementById("tmReviewPanel");
+    if (!p) return;
+    p.style.display = (p.style.display === "none" || !p.style.display) ? "block" : "none";
+    if (p.style.display === "block") renderBangAnhTimemark();
+}
+
+function setTmFilter(f) {
+    tmState.filter = f;
+    document.querySelectorAll(".tm-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-tm-filter") === f);
+    });
+    renderBangAnhTimemark();
+}
+
+function escapeAttrHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function renderBangAnhTimemark() {
+    const tbody = document.getElementById("tmTableBody");
+    if (!tbody) return;
+    const kw = (document.getElementById("tmSearchInput")?.value || "").trim().toLowerCase();
+    const dictPdf = xayDungTuDienPdfSau();
+
+    // Danh sách PDF ưu tiên SAU cài cho dropdown ghép tay
+    const pdfOptionsPool = dictPdf.list.filter(c => c.isSau);
+    const dropdownPdfs = pdfOptionsPool.length > 0 ? pdfOptionsPool : dictPdf.list;
+    const matchedFileSet = new Set(tmState.items.map(x => x.matchedPdfName).filter(Boolean));
+
+    const filtered = tmState.items.filter(it => {
+        if (tmState.filter !== "all" && it.matchConfidence !== tmState.filter) return false;
+        if (kw) {
+            const hay = `${it.file.name} ${it.detectedSerial} ${it.matchedPdfName} ${it.lat} ${it.lon} ${it.timeStr}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:14px; color:#64748b;">Không có ảnh nào trong mục này.</td></tr>`;
+        return;
+    }
+
+    const rowsHtml = filtered.map((it, idx) => {
+        const badgeCls = it.matchConfidence === "matched" ? "tm-badge-ok" : (it.matchConfidence === "suggested" ? "tm-badge-warn" : "tm-badge-err");
+        const badgeTxt = it.matchConfidence === "matched"
+            ? (it.matchMethod || "✅ Đã khớp")
+            : (it.matchConfidence === "suggested" ? (it.matchMethod || "🟡 Cần kiểm tra") : "🔴 Chưa khớp PDF");
+
+        // Sắp xếp gợi ý PDF cho ảnh này: chưa ai dùng + gần giờ Timemark nhất lên đầu
+        const sortedOpts = [...dropdownPdfs].sort((a, b) => {
+            if (a.fileName === it.matchedPdfName) return -1;
+            if (b.fileName === it.matchedPdfName) return 1;
+            const aUsed = matchedFileSet.has(a.fileName) ? 1 : 0;
+            const bUsed = matchedFileSet.has(b.fileName) ? 1 : 0;
+            if (aUsed !== bUsed) return aUsed - bUsed;
+            if (it.timeMs && a.timeMs && b.timeMs) {
+                return Math.abs(it.timeMs - a.timeMs) - Math.abs(it.timeMs - b.timeMs);
+            }
+            return a.fileName.localeCompare(b.fileName);
+        });
+
+        let optsHtml = `<option value="">-- Chưa chọn PDF đích (Bỏ qua khi tải ZIP) --</option>`;
+        sortedOpts.forEach(c => {
+            const sel = (c.fileName === it.matchedPdfName) ? "selected" : "";
+            let diffTag = "";
+            if (it.timeMs && c.timeMs) {
+                const dm = Math.round((it.timeMs - c.timeMs) / 60000);
+                if (Math.abs(dm) <= 180) diffTag = ` [${dm >= 0 ? "+" : ""}${dm}p]`;
+            }
+            const usedTag = (c.fileName !== it.matchedPdfName && matchedFileSet.has(c.fileName)) ? " (đã có ảnh)" : "";
+            const extImg = layDuoiAnhChuan(it.file.name);
+            const targetImgName = c.baseName + extImg;
+            optsHtml += `<option value="${escapeAttrHtml(c.fileName)}" ${sel}>${escapeAttrHtml(targetImgName)}${diffTag}${usedTag}</option>`;
+        });
+
+        const gpsSrc = (it.exifLat && it.exifLon) ? "EXIF gốc" : ((it.ocrLat && it.ocrLon) ? "OCR Timemark" : "Chưa có");
+        const serDisp = it.detectedSerial ? `<b>${escapeAttrHtml(it.detectedSerial)}</b>` : `<span style="color:#94a3b8;">(Chưa đọc được)</span>`;
+
+        return `<tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td><img class="tm-thumb" src="${it.thumbUrl}" alt="thumb" onclick="moXemAnhLon('${it.id}')" title="Bấm phóng to ảnh" /></td>
+            <td>
+                <div style="font-weight:700; color:#0f172a; word-break:break-all; max-width:210px;">${escapeAttrHtml(it.file.name)}</div>
+                <div style="font-size:11px; color:#475569; margin-top:2px;">🕒 ${it.trustedTimeStr ? `${it.trustedTimeStr} (${it.trustedTimeSource})` : (it.timeStr ? `${it.timeStr} (tên file)` : "Không rõ giờ")} · 📍 ${gpsSrc}</div>
+            </td>
+            <td style="text-align:center;">
+                <div>${serDisp}</div>
+                <div style="margin-top:3px;"><span class="${badgeCls}">${badgeTxt}</span></div>
+            </td>
+            <td style="text-align:center;">
+                <input class="tm-coord-inp" type="text" value="${escapeAttrHtml(it.lat)}" placeholder="20.xxxxxx" onchange="suaToaDoThuCong('${it.id}','lat',this.value)" />
+            </td>
+            <td style="text-align:center;">
+                <input class="tm-coord-inp" type="text" value="${escapeAttrHtml(it.lon)}" placeholder="105.xxxxxx" onchange="suaToaDoThuCong('${it.id}','lon',this.value)" />
+            </td>
+            <td>
+                <select class="tm-select-pdf ${it.matchConfidence}" onchange="chonPdfThuCongChoAnh('${it.id}', this.value)">
+                    ${optsHtml}
+                </select>
+            </td>
+        </tr>`;
+    }).join("");
+
+    tbody.innerHTML = rowsHtml;
+}
+
+function layDuoiAnhChuan(fileName) {
+    const m = String(fileName || "").match(/\.(jpe?g|png|webp)$/i);
+    if (!m) return ".jpg";
+    const ext = m[1].toLowerCase();
+    return ext === "jpeg" ? ".jpg" : ("." + ext);
+}
+
+function chonPdfThuCongChoAnh(itemId, pdfFileName) {
+    const it = tmState.items.find(x => x.id === itemId);
+    if (!it) return;
+    if (!pdfFileName) {
+        it.manualOverride = true;
+        it.matchedPdfIndex = null;
+        it.matchedPdfName = "";
+        it.matchedSerial = "";
+        it.matchedFolder = "";
+        it.matchMethod = "";
+        it.matchConfidence = "unmatched";
+    } else {
+        const dictPdf = xayDungTuDienPdfSau();
+        const cand = dictPdf.list.find(c => c.fileName === pdfFileName);
+        it.manualOverride = true;
+        it.matchedPdfIndex = cand ? cand.pdfIdx : null;
+        it.matchedPdfName = pdfFileName;
+        it.matchedSerial = cand ? cand.serial : "";
+        it.matchedFolder = cand ? cand.thuMuc : "";
+        it.matchMethod = "✋ Ghép tay";
+        it.matchConfidence = "matched";
+    }
+    dongBoAnhTimemarkVoiPdf();
+    if (typeof capNhatThongKeTienDo === "function") capNhatThongKeTienDo();
+}
+
+function suaToaDoThuCong(itemId, field, val) {
+    const it = tmState.items.find(x => x.id === itemId);
+    if (!it) return;
+    const cleaned = String(val || "").replace(/,/g, ".").trim();
+    it.manualCoords = true;
+    it[field] = cleaned;
+    dongBoAnhTimemarkVoiPdf();
+}
+
+function moXemAnhLon(itemId) {
+    const it = tmState.items.find(x => x.id === itemId);
+    if (!it) return;
+    const modal = document.getElementById("tmZoomModal");
+    const img = document.getElementById("tmZoomImg");
+    const title = document.getElementById("tmZoomTitle");
+    if (img) img.src = it.thumbUrl;
+    if (title) title.textContent = `${it.file.name}${it.matchedPdfName ? "  ➜  " + it.matchedPdfName.replace(/\.[^.]+$/, layDuoiAnhChuan(it.file.name)) : ""}`;
+    if (modal) modal.style.display = "flex";
+}
+
+function dongXemAnhLon() {
+    const modal = document.getElementById("tmZoomModal");
+    if (modal) modal.style.display = "none";
+}
+
+function xoaToanBoAnhTimemark(silent = false) {
+    if (!silent && tmState.items.length > 0 && !confirm("Xóa toàn bộ ảnh Timemark đang nạp?")) return;
+    tmState.runId++;
+    tmState.scanning = false;
+    tmState.items.forEach(it => { try { URL.revokeObjectURL(it.thumbUrl); } catch (e) {} });
+    tmState.items = [];
+    window.__TM_COORD_BY_FILE__ = new Map();
+    window.__TM_COORD_BY_SERIAL__ = new Map();
+    if (Array.isArray(banGhiHoanThien)) {
+        banGhiHoanThien.forEach(d => { d.vi_do = ""; d.kinh_do = ""; d.ngay_anh_timemark = ""; });
+    }
+    const progWrap = document.getElementById("tmProgressWrap");
+    if (progWrap) progWrap.style.display = "none";
+    capNhatGiaoDienTimemark();
+    renderBangAnhTimemark();
+    if (typeof capNhatThongKeTienDo === "function") capNhatThongKeTienDo();
+}
+
+// 10. Đóng gói & Tải về file ZIP toàn bộ ảnh đã đổi tên giống hệt tên file PDF Sau cài
+async function taiZipAnhDaDoiTen() {
+    const ready = tmState.items.filter(x => x.matchedPdfName);
+    if (ready.length === 0) {
+        alert("⚠️ Chưa có ảnh nào khớp với file PDF để đổi tên!");
+        return;
+    }
+    if (typeof PizZip === "undefined") {
+        alert("⚠️ Chưa tải được thư viện PizZip. Anh bấm Ctrl + F5 rồi thử lại nhé!");
+        return;
+    }
+    const btn = document.getElementById("btnTmDownloadZip");
+    const oldTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Đang đóng gói ZIP..."; }
+
+    try {
+        const zip = new PizZip();
+        const keepFolder = Boolean(document.getElementById("chkTmKeepFolder")?.checked);
+        const usedPaths = new Set();
+
+        for (let i = 0; i < ready.length; i++) {
+            const it = ready[i];
+            const basePdf = it.matchedPdfName.replace(/\.[^.]+$/, "");
+            const ext = layDuoiAnhChuan(it.file.name);
+            const folderPrefix = (keepFolder && it.matchedFolder)
+                ? (it.matchedFolder.replace(/\s*\/\s*/g, "/").replace(/^\/+|\/+$/g, "") + "/")
+                : "";
+
+            let entryPath = folderPrefix + basePdf + ext;
+            let k = 2;
+            while (usedPaths.has(entryPath.toLowerCase())) {
+                entryPath = `${folderPrefix}${basePdf}_${k++}${ext}`;
+            }
+            usedPaths.add(entryPath.toLowerCase());
+
+            const ab = await it.file.arrayBuffer();
+            zip.file(entryPath, new Uint8Array(ab));
+        }
+
+        // Dùng STORE (không nén lại JPEG) giúp đóng gói 500 ảnh siêu nhanh & nhẹ RAM
+        const blob = zip.generate({ type: "blob", compression: "STORE" });
+        const now = new Date();
+        const p2 = n => String(n).padStart(2, "0");
+        const stamp = `${p2(now.getDate())}${p2(now.getMonth() + 1)}${now.getFullYear()}_${p2(now.getHours())}${p2(now.getMinutes())}`;
+        saveAs(blob, `Anh_Timemark_DoiTen_Theo_PDF_${stamp}.zip`);
+    } catch (err) {
+        alert("❌ Lỗi tạo file ZIP ảnh: " + err.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+    }
+}
+
+// 11. HOOK CHÈN 2 CỘT CUỐI (VĨ ĐỘ, KINH ĐỘ) VÀO EXCEL TỔNG HỢP & EXCEL CẢNH BÁO (PRO GAS)
+function chenHaiCotToaDoVaoExcelJSWorkbook(wb) {
+    if (!wb || !Array.isArray(wb.worksheets)) return;
+    const chuan = (s) => boDauTiengViet(String(s || "")).toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    const thinBorder = {
+        top: { style: "thin", color: { argb: "FFCBD5E1" } },
+        left: { style: "thin", color: { argb: "FFCBD5E1" } },
+        bottom: { style: "thin", color: { argb: "FFCBD5E1" } },
+        right: { style: "thin", color: { argb: "FFCBD5E1" } }
+    };
+    const fillTeal = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F766E" } };
+
+    wb.worksheets.forEach(ws => {
+        if (!ws || ws.rowCount < 1) return;
+        let headerRowIdx = -1;
+        let colFile = -1, colSerial = -1, colMaDai = -1, lastCol = 0;
+        let alreadyHasGps = false;
+
+        for (let r = 1; r <= Math.min(5, ws.rowCount); r++) {
+            const row = ws.getRow(r);
+            let fC = -1, sC = -1, mC = -1, maxC = 0, hasLat = false;
+            row.eachCell({ includeEmpty: false }, (cell, c) => {
+                const txt = chuan(cell.value);
+                if (c > maxC) maxC = c;
+                if (txt === "VI DO" || txt === "LATITUDE") hasLat = true;
+                if (fC === -1 && (txt === "TEN FILE" || txt === "TEN FILE NOP" || txt.includes("TEN FILE"))) fC = c;
+                if (sC === -1 && (txt === "SERIAL" || txt === "SO CTO" || txt === "SO CONG TO" || txt === "SERIAL RUOT")) sC = c;
+                if (mC === -1 && (txt.includes("MA DAI") || txt === "MA CONG TO")) mC = c;
+            });
+            if (fC !== -1 || sC !== -1) {
+                headerRowIdx = r;
+                colFile = fC;
+                colSerial = sC;
+                colMaDai = mC;
+                lastCol = maxC;
+                alreadyHasGps = hasLat;
+                break;
+            }
+        }
+        if (headerRowIdx === -1 || alreadyHasGps || lastCol === 0) return;
+
+        const colLat = lastCol + 1;
+        const colLon = lastCol + 2;
+        const hRow = ws.getRow(headerRowIdx);
+        const refHeaderCell = hRow.getCell(lastCol);
+
+        [ [colLat, "VĨ ĐỘ"], [colLon, "KINH ĐỘ"] ].forEach(([colIdx, title]) => {
+            const c = hRow.getCell(colIdx);
+            c.value = title;
+            c.font = (refHeaderCell && refHeaderCell.font) ? Object.assign({}, refHeaderCell.font) : { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+            c.fill = fillTeal;
+            c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+            c.border = (refHeaderCell && refHeaderCell.border) ? refHeaderCell.border : thinBorder;
+            ws.getColumn(colIdx).width = 14;
+        });
+
+        // Mở rộng AutoFilter nếu sheet đang bật lọc
+        if (ws.autoFilter && typeof ws.autoFilter === "object" && ws.autoFilter.to && ws.autoFilter.to.column === lastCol) {
+            ws.autoFilter = {
+                from: ws.autoFilter.from,
+                to: { row: ws.autoFilter.to.row, column: colLon }
+            };
+        }
+
+        for (let r = headerRowIdx + 1; r <= ws.rowCount; r++) {
+            const row = ws.getRow(r);
+            const fVal = colFile > 0 ? String(row.getCell(colFile).value ?? "").trim() : "";
+            const sVal = colSerial > 0 ? String(row.getCell(colSerial).value ?? "").trim() : "";
+            const mVal = colMaDai > 0 ? String(row.getCell(colMaDai).value ?? "").trim() : "";
+            if (!fVal && !sVal && !mVal) continue;
+            if (/TỔNG CỘNG/i.test(fVal) || /TỔNG CỘNG/i.test(sVal)) continue;
+
+            const gps = traCuuToaDoChoBanGhi(fVal ? { file_name: fVal, serial: sVal } : null, sVal, mVal);
+            const vLat = (gps.vi_do !== "" && !isNaN(Number(gps.vi_do))) ? Number(gps.vi_do) : "";
+            const vLon = (gps.kinh_do !== "" && !isNaN(Number(gps.kinh_do))) ? Number(gps.kinh_do) : "";
+            const refCell = row.getCell(lastCol);
+
+            [ [colLat, vLat], [colLon, vLon] ].forEach(([colIdx, val]) => {
+                const c = row.getCell(colIdx);
+                c.value = val;
+                c.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+                if (refCell && refCell.fill) c.fill = refCell.fill;
+                c.border = (refCell && refCell.border) ? refCell.border : thinBorder;
+                c.alignment = { horizontal: "center", vertical: "middle" };
+                if (typeof val === "number") c.numFmt = "0.000000";
+            });
+        }
+    });
+}
+
+function chenHaiCotToaDoVaoSheetJSWorkbook(wb) {
+    if (!wb || !Array.isArray(wb.SheetNames) || !wb.Sheets) return;
+    const chuan = (s) => boDauTiengViet(String(s || "")).toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    wb.SheetNames.forEach(name => {
+        const ws = wb.Sheets[name];
+        if (!ws || !ws["!ref"]) return;
+        const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+        if (!aoa || aoa.length === 0) return;
+        const hdr = aoa[0].map(chuan);
+        if (hdr.includes("VI DO")) return;
+        const colFile = hdr.findIndex(x => x === "TEN FILE" || x.includes("TEN FILE"));
+        const colSerial = hdr.findIndex(x => x === "SERIAL" || x === "SO CTO" || x === "SO CONG TO");
+        if (colFile === -1 && colSerial === -1) return;
+
+        aoa[0].push("VĨ ĐỘ", "KINH ĐỘ");
+        for (let i = 1; i < aoa.length; i++) {
+            const fVal = colFile >= 0 ? String(aoa[i][colFile] ?? "").trim() : "";
+            const sVal = colSerial >= 0 ? String(aoa[i][colSerial] ?? "").trim() : "";
+            const gps = traCuuToaDoChoBanGhi(fVal ? { file_name: fVal, serial: sVal } : null, sVal, "");
+            aoa[i].push(gps.vi_do ? Number(gps.vi_do) : "", gps.kinh_do ? Number(gps.kinh_do) : "");
+        }
+        wb.Sheets[name] = XLSX.utils.aoa_to_sheet(aoa);
+    });
+}
+
+async function chayProXuatExcelKemToaDo(params) {
+    // Đảm bảo dữ liệu banGhiHoanThien đã gắn sẵn tọa độ mới nhất
+    if (Array.isArray(params?.banGhiHoanThien)) {
+        params.banGhiHoanThien.forEach(d => {
+            const meta = layMetaAnToan(d);
+            const gps = traCuuToaDoChoBanGhi(d, d.serial, meta.ma_dai);
+            d.vi_do = gps.vi_do;
+            d.kinh_do = gps.kinh_do;
+        });
+    }
+
+    const OrigWorkbook = window.ExcelJS && window.ExcelJS.Workbook;
+    const origXlsxWriteFile = window.XLSX && window.XLSX.writeFile;
+
+    if (OrigWorkbook) {
+        const WrappedWorkbook = function (...args) {
+            const wb = new OrigWorkbook(...args);
+            try {
+                const origXlsx = wb.xlsx;
+                if (origXlsx && typeof origXlsx.writeBuffer === "function") {
+                    const origWriteBuffer = origXlsx.writeBuffer.bind(origXlsx);
+                    const patchedXlsx = Object.create(origXlsx);
+                    patchedXlsx.writeBuffer = async function (...wArgs) {
+                        try { chenHaiCotToaDoVaoExcelJSWorkbook(wb); } catch (err) { console.warn("Lỗi chèn GPS ExcelJS:", err); }
+                        return await origWriteBuffer(...wArgs);
+                    };
+                    Object.defineProperty(wb, "xlsx", { value: patchedXlsx, configurable: true, writable: true });
+                }
+            } catch (e) {}
+            return wb;
+        };
+        WrappedWorkbook.prototype = OrigWorkbook.prototype;
+        window.ExcelJS.Workbook = WrappedWorkbook;
+    }
+
+    if (origXlsxWriteFile) {
+        window.XLSX.writeFile = function (wb, fileName, opts) {
+            try { chenHaiCotToaDoVaoSheetJSWorkbook(wb); } catch (err) { console.warn("Lỗi chèn GPS SheetJS:", err); }
+            return origXlsxWriteFile.call(this, wb, fileName, opts);
+        };
+    }
+
+    try {
+        return await window.__PRO_XUAT_EXCEL__(params);
+    } finally {
+        if (OrigWorkbook && window.ExcelJS) window.ExcelJS.Workbook = OrigWorkbook;
+        if (origXlsxWriteFile && window.XLSX) window.XLSX.writeFile = origXlsxWriteFile;
+    }
+}
+
+// Gắn sự kiện kéo thả ảnh / thư mục ảnh trực tiếp lên thanh Timemark
+(function ganKeoThaThanhTimemark() {
+    const bar = document.getElementById("timemarkBar");
+    if (!bar) return;
+    bar.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        bar.style.outline = "2px dashed #4f46e5";
+    }, true);
+    bar.addEventListener("dragleave", () => { bar.style.outline = ""; }, true);
+    bar.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        bar.style.outline = "";
+        const allDropped = await layFilesTuDropEvent(e);
+        const imgs = allDropped.filter(laFileAnhTimemark);
+        if (imgs.length > 0) {
+            await napAnhTimemark(imgs, { replace: true });
+        } else {
+            alert("⚠️ Không tìm thấy ảnh (.jpg, .png) trong vùng vừa kéo thả vào thanh Timemark!");
+        }
+    }, true);
+})();
+
 </script>
 </body>
 </html>
